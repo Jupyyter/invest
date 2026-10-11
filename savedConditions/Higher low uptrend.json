@@ -1,0 +1,8 @@
+{
+  "name": "Higher Low Uptrend",
+  "clauses": [
+    { "left": { "type": "quickLow", "n": 0 }, "op": "==", "right": { "type": "num", "value": 1 } },
+    { "left": { "type": "lowPivot", "n": 0 }, "op": ">", "right": { "type": "lowPivot", "n": 1 } },
+    { "left": { "type": "close", "n": 0 }, "op": ">", "right": { "type": "sma", "period": 50, "n": 0 } }
+  ]
+}
