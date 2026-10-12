@@ -5,6 +5,7 @@ import datetime
 import os
 import re
 import json
+import glob
 from flask import Flask, jsonify, request
 import threading
 import webbrowser
@@ -12,9 +13,14 @@ import time
 
 app = Flask(__name__)
 
-# Folder with saved conditions: must be created manually, next to this python file
+# Folders for saved data and conditions
 BASE_DIR = os.path.dirname(os.path.abspath(__file__))
 COND_DIR = os.path.join(BASE_DIR, "savedConditions")
+SAVED_DATA_DIR = os.path.join(BASE_DIR, "savedData")
+
+for directory in [COND_DIR, SAVED_DATA_DIR]:
+    if not os.path.exists(directory):
+        os.makedirs(directory)
 
 VALUE_TYPES = {"open", "high", "low", "close", "sma", "lowPivot", "highPivot", "quickLow", "quickHigh"}
 ALLOWED_OPS = {">", "<", ">=", "<=", "==", "!="}
@@ -25,12 +31,15 @@ HTML_CONTENT = r"""
 <head>
     <title>Advanced Strategy Simulator & 2D Chart</title>
     <script src="https://unpkg.com/lightweight-charts@5.2.1/dist/lightweight-charts.standalone.production.js"></script>
+    <script src="https://cdn.jsdelivr.net/npm/flatpickr"></script>
+    <link rel="stylesheet" href="https://cdn.jsdelivr.net/npm/flatpickr/dist/flatpickr.min.css">
+    <link rel="stylesheet" type="text/css" href="https://npmcdn.com/flatpickr/dist/themes/dark.css">
     <style>
         body { font-family: Arial, sans-serif; text-align: center; margin-top: 20px; background-color: #131722; color: white; margin-bottom: 20px; overflow-x: hidden; }
         
         .controls { margin-bottom: 15px; display: flex; justify-content: center; align-items: center; gap: 15px; flex-wrap: wrap; }
         
-        .search-container { position: relative; width: 200px; text-align: left; }
+        .search-container { position: relative; width: 220px; text-align: left; }
         #ticker-input { width: 100%; padding: 10px; font-size: 15px; border-radius: 5px; background: #2B2B43; color: white; border: 1px solid #434651; outline: none; box-sizing: border-box; }
         #ticker-input:focus { border-color: #26a69a; }
         
@@ -43,8 +52,8 @@ HTML_CONTENT = r"""
         .tf-group { display: flex; align-items: center; background: #2B2B43; padding: 5px 10px; border-radius: 5px; border: 1px solid #434651; gap: 8px;}
         .tf-label { color: #a3a6af; font-size: 12px; font-weight: bold; letter-spacing: 0.5px; margin-right: 2px;}
         
-        #tf-num, #tf-unit, #candle-interval, #invest-amount { padding: 6px; border-radius: 4px; border: 1px solid #434651; background: #131722; color: white; font-size: 15px; outline: none; cursor: pointer;}
-        #tf-num, #invest-amount { width: 55px; text-align: center; }
+        #period-type, #period-val-day, #period-val-week, #period-val-month, #period-val-year, #candle-num, #candle-unit, #invest-amount, #polygon-key { padding: 6px; border-radius: 4px; border: 1px solid #434651; background: #131722; color: white; font-size: 15px; outline: none; cursor: pointer;}
+        #candle-num, #invest-amount, #period-val-year, #period-val-day, #period-val-week, #period-val-month { text-align: center; }
         
         .price-container { background: #2B2B43; padding: 8px 15px; border-radius: 5px; border: 1px solid #434651; font-size: 1em; }
         .price { font-size: 1.2em; font-weight: bold; }
@@ -66,7 +75,6 @@ HTML_CONTENT = r"""
         .stat-value { font-weight: bold; font-size: 1.2em; }
         .sim-subtitle { font-size: 0.85em; color: #FFEB3B; margin-top: 5px; font-weight: bold; }
 
-        /* Strategy builder panel */
         #builder-panel { display: none; flex-direction: column; align-items: stretch; width: 95%; max-width: 1100px; margin: 0 auto 15px auto; gap: 15px; text-align: left; }
         .panel-col { background: #2B2B43; border: 1px solid #434651; border-radius: 6px; padding: 12px 15px; box-sizing: border-box; }
         .panel-col h3 { margin: 0 0 8px 0; color: #d1d4dc; font-size: 1em; display: flex; justify-content: space-between; align-items: center; }
@@ -97,31 +105,17 @@ HTML_CONTENT = r"""
 
         h1 { color: #d1d4dc; margin-bottom: 10px; }
         
-        /* The Visual Borders & Box Trapping */
         #chart-wrapper { 
-            width: 95%; 
-            margin: 0 auto; 
-            position: relative; 
-            padding: 4px;
-            background: #2B2B43;
-            border: 2px solid #2962FF; 
-            border-radius: 8px;
-            box-shadow: 0px 0px 20px rgba(41, 98, 255, 0.2);
+            width: 95%; margin: 0 auto; position: relative; padding: 4px; background: #2B2B43;
+            border: 2px solid #2962FF; border-radius: 8px; box-shadow: 0px 0px 20px rgba(41, 98, 255, 0.2);
         }
-        #chart-container { 
-            width: 100%; 
-            height: 65vh; 
-            background: #131722; 
-            border-radius: 4px; 
-            cursor: grab; 
-            overflow: hidden;
-        }
+        #chart-container { width: 100%; height: 65vh; background: #131722; border-radius: 4px; cursor: grab; overflow: hidden; }
         #chart-container:active { cursor: grabbing; }
         
         #recenter-btn { position: absolute; bottom: 25px; left: 25px; z-index: 100; padding: 8px 15px; background: rgba(43, 43, 67, 0.9); border: 1px solid #434651; color: white; border-radius: 4px; cursor: pointer; font-size: 12px; display: none; font-weight: bold;}
         #recenter-btn:hover { background: #2962FF; }
 
-        #error-log { color: #ff5252; margin-top: 15px; font-family: monospace; font-weight: bold; font-size: 1.1em; }
+        #error-log { margin-top: 15px; font-family: monospace; font-weight: bold; font-size: 1.1em; display: flex; align-items: center; justify-content: center; gap: 10px; min-height: 25px;}
     </style>
 </head>
 <body>
@@ -129,35 +123,44 @@ HTML_CONTENT = r"""
     
     <div class="controls">
         <div class="search-container">
-            <input type="text" id="ticker-input" placeholder="Search (AAPL, BTC)..." autocomplete="off">
+            <input type="text" id="ticker-input" placeholder="Search (BTC, AAPL)..." autocomplete="off">
             <div id="autocomplete-list" class="autocomplete-items"></div>
         </div>
         
         <div class="tf-group">
             <span class="tf-label">PERIOD:</span>
-            <input type="number" id="tf-num" value="5" min="1">
-            <select id="tf-unit">
-                <option value="h">Hours</option>
-                <option value="d" selected>Days</option>
-                <option value="w">Weeks</option>
-                <option value="mo">Months</option>
-                <option value="y">Years</option>
+            <select id="period-type">
+                <option value="day">Day</option>
+                <option value="week">Week</option>
+                <option value="month">Month</option>
+                <option value="year">Year</option>
+                <option value="all" selected>All Time</option>
             </select>
+            <input type="text" id="period-val-day" placeholder="DD/MM/YY" style="display:none; width: 85px;">
+            <input type="text" id="period-val-week" placeholder="DD/MM/YY" title="Pick any day in the week" style="display:none; width: 85px;">
+            <input type="text" id="period-val-month" placeholder="MM/YY" style="display:none; width: 75px;">
+            <input type="number" id="period-val-year" placeholder="YYYY" min="1900" max="2100" style="display:none; width: 65px;">
         </div>
         
         <div class="tf-group">
             <span class="tf-label">CANDLE:</span>
-            <select id="candle-interval">
-                <option value="1m">1 Min</option>
-                <option value="5m" selected>5 Min</option>
-                <option value="15m">15 Min</option>
-                <option value="1h">1 Hour</option>
-                <option value="1d">1 Day</option>
+            <input type="number" id="candle-num" value="5" min="1" style="width: 50px;">
+            <select id="candle-unit">
+                <option value="m">Min</option>
+                <option value="h">Hour</option>
+                <option value="d" selected>Day</option>
             </select>
         </div>
         
         <div class="price-container">
             Price: <span class="price neutral" id="price-display">Loading...</span>
+        </div>
+    </div>
+    
+    <div class="controls">
+        <div class="tf-group">
+            <span class="tf-label">POLYGON API KEY:</span>
+            <input type="password" id="polygon-key" placeholder="Paste key here..." style="width: 140px; cursor: text;" title="Needed for downloading historical minute stock data">
         </div>
 
         <button id="builder-toggle">Conditions &#9662;</button>
@@ -217,15 +220,27 @@ HTML_CONTENT = r"""
         const errorLog = document.getElementById('error-log');
         const container = document.getElementById('chart-container');
         
-        const tfNum = document.getElementById('tf-num');
-        const tfUnit = document.getElementById('tf-unit');
-        const candleInterval = document.getElementById('candle-interval');
+        const periodType = document.getElementById('period-type');
+        const periodValDay = document.getElementById('period-val-day');
+        const periodValWeek = document.getElementById('period-val-week');
+        const periodValMonth = document.getElementById('period-val-month');
+        const periodValYear = document.getElementById('period-val-year');
+        
+        const candleNum = document.getElementById('candle-num');
+        const candleUnit = document.getElementById('candle-unit');
         
         const simBtn = document.getElementById('sim-btn');
         const simStatsWrapper = document.getElementById('sim-stats-wrapper');
         const simSubtitle = document.getElementById('sim-subtitle');
         const investInput = document.getElementById('invest-amount');
         const recenterBtn = document.getElementById('recenter-btn');
+        const polygonKeyInput = document.getElementById('polygon-key');
+        
+        // Load API Key from local browser memory
+        polygonKeyInput.value = localStorage.getItem('polygonApiKey') || '';
+        polygonKeyInput.addEventListener('input', (e) => {
+            localStorage.setItem('polygonApiKey', e.target.value.trim());
+        });
         
         let chart = null;
         let candlestickSeries = null;
@@ -238,15 +253,37 @@ HTML_CONTENT = r"""
         let isSimulating = false;
         let lastFetchedData = []; 
         let isResettingZoom = false;
-        let needsReset = false;   // true until the camera has been reset for the newly selected asset/settings
+        let needsReset = false;   
         let resetTimer = null;
+        let pauseAutoRefresh = false; // Prevents background fetch from wiping out download prompt/state
 
-        // Camera Boundary Constraints limits
+        const USE_PIVOT_LAYER_FOR_CONDITIONS = true;
         let globalMinPrice = 0;
         let globalMaxPrice = 0;
         let maxLogical = 0;
 
         tickerInput.value = currentTrackingAsset;
+
+        // Initialize DD/MM/YY Calendars using Flatpickr
+        flatpickr("#period-val-day", { dateFormat: "d/m/y", defaultDate: "today", onChange: switchAsset });
+        flatpickr("#period-val-week", { dateFormat: "d/m/y", defaultDate: "today", onChange: switchAsset });
+        flatpickr("#period-val-month", { dateFormat: "m/y", defaultDate: "today", onChange: switchAsset });
+        
+        const now = new Date();
+        periodValYear.value = now.getFullYear();
+
+        function updatePeriodInputs() {
+            periodValDay.style.display = 'none';
+            periodValWeek.style.display = 'none';
+            periodValMonth.style.display = 'none';
+            periodValYear.style.display = 'none';
+            
+            const v = periodType.value;
+            if (v === 'day') periodValDay.style.display = 'inline-block';
+            else if (v === 'week') periodValWeek.style.display = 'inline-block';
+            else if (v === 'month') periodValMonth.style.display = 'inline-block';
+            else if (v === 'year') periodValYear.style.display = 'inline-block';
+        }
 
         try {
             chart = LightweightCharts.createChart(container, {
@@ -258,11 +295,13 @@ HTML_CONTENT = r"""
                 crosshair: { mode: 0 },
                 rightPriceScale: { autoScale: false, },
                 timeScale: { timeVisible: true, secondsVisible: false, },
-                handleScroll: { 
-                    mouseWheel: false, pressedMouseMove: true, horzTouchDrag: true, vertTouchDrag: true
-                },
+                handleScroll: { mouseWheel: false, pressedMouseMove: true, horzTouchDrag: true, vertTouchDrag: true },
+                // Disable time axis dragging here:
                 handleScale: { 
-                    axisPressedMouseMove: { price: true, time: true }, mouseWheel: false, pinch: false
+                    axisPressedMouseMove: { price: false, time: false }, 
+                    axisDoubleClickReset: { price: false, time: false }, 
+                    mouseWheel: false, 
+                    pinch: false 
                 }
             });
             
@@ -272,14 +311,9 @@ HTML_CONTENT = r"""
             });
             
             zigzagSeries = chart.addSeries(LightweightCharts.LineSeries, {
-                color: '#FFFF00',
-                lineWidth: 3, 
-                crosshairMarkerVisible: false, 
-                lastValueVisible: false,
-                priceLineVisible: false
+                color: '#FFFF00', lineWidth: 3, crosshairMarkerVisible: false, lastValueVisible: false, priceLineVisible: false
             });
 
-            // Lightweight Charts v5 moved markers into a plugin; fall back to the old API if present
             if (typeof LightweightCharts.createSeriesMarkers === 'function') {
                 markersPlugin = LightweightCharts.createSeriesMarkers(candlestickSeries, []);
             }
@@ -288,15 +322,13 @@ HTML_CONTENT = r"""
                 if (!isResettingZoom && lastFetchedData.length > 0) recenterBtn.style.display = "block";
                 checkCameraBounds(); 
             });
-
         } catch (e) {
-            errorLog.innerText = "Chart Library Error: " + e.message;
+            errorLog.innerHTML = `<span style="color:#ff5252">Chart Library Error: ${e.message}</span>`;
+            pauseAutoRefresh = true;
         }
 
-        // Bumped every time the camera is deliberately reset, so stale snapshots never override a reset
         let cameraVersion = 0;
 
-        // Draws the zigzag line + markers without letting the time/price scale drift while the series update
         function applyOverlays(zigzagPoints, markers) {
             const ts = chart.timeScale();
             const pScale = chart.priceScale('right');
@@ -304,13 +336,12 @@ HTML_CONTENT = r"""
             const savedY = pScale.getVisibleRange();
             const versionAtStart = cameraVersion;
 
-            isClamping = true; // pause bounds-clamping while the series update
-
+            isClamping = true; 
             if (zigzagSeries) zigzagSeries.setData(zigzagPoints);
             setMarkersSafe(markers);
 
             const restore = () => {
-                if (versionAtStart !== cameraVersion) return; // a camera reset happened, don't override it
+                if (versionAtStart !== cameraVersion) return; 
                 if (savedX) ts.setVisibleLogicalRange(savedX);
                 if (savedY) pScale.setVisibleRange(savedY);
             };
@@ -318,10 +349,7 @@ HTML_CONTENT = r"""
             restore();
             requestAnimationFrame(() => {
                 restore();
-                requestAnimationFrame(() => {
-                    restore();
-                    isClamping = false;
-                });
+                requestAnimationFrame(() => { restore(); isClamping = false; });
             });
         }
 
@@ -330,7 +358,6 @@ HTML_CONTENT = r"""
             else if (candlestickSeries && typeof candlestickSeries.setMarkers === 'function') candlestickSeries.setMarkers(markers);
         }
 
-        // --- CAMERA TRAP SYSTEM (Bounds Clamping) ---
         let isClamping = false;
         function checkCameraBounds() {
             if (isResettingZoom || !lastFetchedData.length || isClamping) return;
@@ -340,14 +367,9 @@ HTML_CONTENT = r"""
             if (pricePadding === 0) pricePadding = globalMaxPrice * 0.01;
             const maxAllowedPrice = globalMaxPrice + pricePadding;
             const minAllowedPrice = globalMinPrice - pricePadding;
+            const EPS_X = 0.05;                                        
+            const EPS_Y = (maxAllowedPrice - minAllowedPrice) * 0.0005;
 
-            // Tolerances: the chart rounds ranges internally, so a range we just set reads back
-            // very slightly different. Without a tolerance that tiny difference re-triggers the
-            // clamp over and over, which is what made the camera jitter and teleport.
-            const EPS_X = 0.05;                                        // in bars
-            const EPS_Y = (maxAllowedPrice - minAllowedPrice) * 0.0005; // in price
-
-            // X-axis
             const tScale = chart.timeScale();
             const tRange = tScale.getVisibleLogicalRange();
             let xChanged = false, newXFrom = 0, newXTo = 0;
@@ -366,7 +388,6 @@ HTML_CONTENT = r"""
                 }
             }
 
-            // Y-axis
             const pScale = chart.priceScale('right');
             const pRange = pScale.getVisibleRange();
             let yChanged = false, newYFrom = 0, newYTo = 0;
@@ -395,23 +416,14 @@ HTML_CONTENT = r"""
             }
         }
 
-        // Listen on the document so the clamp still runs when the mouse leaves the chart mid-drag
         document.addEventListener('mousemove', checkCameraBounds);
         document.addEventListener('mouseup', checkCameraBounds);
         container.addEventListener('touchmove', checkCameraBounds);
         container.addEventListener('touchend', checkCameraBounds);
 
-        // --- 2D ZOOM WITH BOUNDARIES ---
         container.addEventListener('wheel', (event) => {
-            // Always stop the page from scrolling while the cursor is over the chart
             event.preventDefault();
-
             if (!lastFetchedData.length || isClamping) return;
-
-            // Don't zoom while a mouse button is held (i.e. while dragging the chart).
-            // The chart library takes a snapshot of the visible ranges when a drag starts and keeps
-            // computing the view from that snapshot, so changing the ranges mid-drag made the two
-            // fight each other and the graphic distorted.
             if (event.buttons !== 0) return;
             
             const zoomIn = event.deltaY < 0;
@@ -423,8 +435,6 @@ HTML_CONTENT = r"""
             const maxAllowedPrice = globalMaxPrice + pricePadding;
             const minAllowedPrice = globalMinPrice - pricePadding;
 
-            // When zooming in, stop BOTH axes as soon as either one reaches its minimum span.
-            // (Before, the width stopped at 10 candles while the height kept zooming, so the chart only grew taller.)
             if (zoomIn) {
                 const tr = chart.timeScale().getVisibleLogicalRange();
                 const pr = chart.priceScale('right').getVisibleRange();
@@ -433,7 +443,6 @@ HTML_CONTENT = r"""
                 if (pr && Math.abs(pr.to - pr.from) * zoomFactor < minYSpan) return;
             }
 
-            // Zoom X
             const timeScale = chart.timeScale();
             const timeRange = timeScale.getVisibleLogicalRange();
             if (timeRange) {
@@ -452,7 +461,6 @@ HTML_CONTENT = r"""
                 timeScale.setVisibleLogicalRange({ from: newFrom, to: newTo });
             }
 
-            // Zoom Y
             const priceScale = chart.priceScale('right');
             const priceRange = priceScale.getVisibleRange(); 
             if (priceRange) {
@@ -473,7 +481,6 @@ HTML_CONTENT = r"""
             }
         }, { passive: false });
 
-        // --- CAMERA RESET (used by the button AND automatically on every asset/settings change) ---
         function resetCamera() {
             if (!lastFetchedData.length) return;
 
@@ -500,7 +507,6 @@ HTML_CONTENT = r"""
 
         recenterBtn.addEventListener('click', resetCamera);
 
-        // Wipe all markers and the zigzag line
         function resetSimulation() {
             isSimulating = false;
             simBtn.innerText = "Simulate Strategy";
@@ -511,8 +517,9 @@ HTML_CONTENT = r"""
             if (zigzagSeries) zigzagSeries.setData([]);
         }
 
-        // Called whenever the asset or the period/candle settings change
         function switchAsset() {
+            pauseAutoRefresh = false;
+            errorLog.innerHTML = "";
             resetSimulation();
             if (candlestickSeries) candlestickSeries.setData([]);
             lastFetchedData = [];
@@ -520,9 +527,11 @@ HTML_CONTENT = r"""
             fetchChartData(true);
         }
 
-        tfUnit.addEventListener('change', switchAsset);
-        tfNum.addEventListener('change', switchAsset);
-        candleInterval.addEventListener('change', switchAsset);
+        periodType.addEventListener('change', () => { updatePeriodInputs(); switchAsset(); });
+        periodValYear.addEventListener('change', switchAsset);
+        candleNum.addEventListener('change', switchAsset);
+        candleUnit.addEventListener('change', switchAsset);
+        updatePeriodInputs();
 
         simBtn.addEventListener('click', () => {
             if (isSimulating) {
@@ -540,18 +549,10 @@ HTML_CONTENT = r"""
             if (isSimulating && lastFetchedData.length > 0) runSimulation(lastFetchedData);
         });
 
-        // ============================================================
-        // --- CONDITION BUILDER ---
-        // ============================================================
-        // A rule is:  left  operator  right.  Each side is an "operand":
-        //   { type: 'close'|'open'|'high'|'low'|'quickLow'|'quickHigh', n: 0 }  n = candles back (0 = current candle)
-        //   { type: 'sma', period: 20, n: 0 }   average of the last `period` closes, as it was n candles back
-        //   { type: 'lowPivot'|'highPivot', n: 0 }   the n-th latest confirmed local low / high (0 = latest)
-        //   { type: 'num', value: 100 }   a fixed number (right side only)
+        // CONDITION BUILDER
         const OPERAND_TYPES = [
             ['close', 'Close'], ['open', 'Open'], ['high', 'High'], ['low', 'Low'],
-            ['sma', 'SMA'],
-            ['lowPivot', 'Local Low'], ['highPivot', 'Local High'],
+            ['sma', 'SMA'], ['lowPivot', 'Local Low'], ['highPivot', 'Local High'],
             ['quickLow', 'Quick Low (1/0)'], ['quickHigh', 'Quick High (1/0)']
         ];
         const OPERATORS = ['>', '<', '>=', '<=', '==', '!='];
@@ -568,34 +569,21 @@ HTML_CONTENT = r"""
         let savedConditions = [];
         let activeNames = new Set();
 
-        function newRule() {
-            return { left: { type: 'close', n: 0 }, op: '>', right: { type: 'sma', period: 20, n: 0 } };
-        }
-
+        function newRule() { return { left: { type: 'close', n: 0 }, op: '>', right: { type: 'sma', period: 20, n: 0 } }; }
         function cloneRules(rules) { return JSON.parse(JSON.stringify(rules)); }
-
         function operandText(o) {
             if (o.type === 'num') return String(o.value);
             if (o.type === 'sma') return 'SMA(' + o.period + ')[' + o.n + ']';
             return TYPE_LABELS[o.type] + '[' + o.n + ']';
         }
-
-        function describeCondition(c) {
-            return c.clauses.map(cl => operandText(cl.left) + ' ' + cl.op + ' ' + operandText(cl.right)).join('  AND  ');
-        }
-
-        function setMsg(el, text, ok) {
-            el.innerText = text;
-            el.className = 'msg ' + (ok ? 'ok' : 'err');
-        }
-
+        function describeCondition(c) { return c.clauses.map(cl => operandText(cl.left) + ' ' + cl.op + ' ' + operandText(cl.right)).join('  AND  '); }
+        function setMsg(el, text, ok) { el.innerText = text; el.className = 'msg ' + (ok ? 'ok' : 'err'); }
         function setOperandType(o, t) {
             Object.keys(o).forEach(k => delete o[k]);
             o.type = t;
             if (t === 'num') o.value = 0;
             else { o.n = 0; if (t === 'sma') o.period = 20; }
         }
-
         function makeSelect(pairs, value, onChange) {
             const sel = document.createElement('select');
             pairs.forEach(p => {
@@ -608,7 +596,6 @@ HTML_CONTENT = r"""
             sel.addEventListener('change', () => onChange(sel.value));
             return sel;
         }
-
         function makeInput(value, isInt, onChange) {
             const inp = document.createElement('input');
             inp.type = 'number';
@@ -622,14 +609,8 @@ HTML_CONTENT = r"""
             });
             return inp;
         }
-
-        function bracket(text) {
-            const s = document.createElement('span');
-            s.className = 'bracket';
-            s.textContent = text;
-            return s;
-        }
-
+        function bracket(text) { const s = document.createElement('span'); s.className = 'bracket'; s.textContent = text; return s; }
+        
         function operandEditor(o, allowNum, rerender) {
             const wrap = document.createElement('div');
             wrap.className = 'operand';
@@ -642,17 +623,12 @@ HTML_CONTENT = r"""
                 if (o.type === 'sma') {
                     const p = makeInput(o.period, true, v => { o.period = v; });
                     p.title = 'SMA period: how many candles are averaged';
-                    wrap.appendChild(bracket('('));
-                    wrap.appendChild(p);
-                    wrap.appendChild(bracket(')'));
+                    wrap.appendChild(bracket('(')); wrap.appendChild(p); wrap.appendChild(bracket(')'));
                 }
                 const idx = makeInput(o.n, true, v => { o.n = v; });
                 idx.title = (o.type === 'lowPivot' || o.type === 'highPivot')
-                    ? '0 = latest swing point, 1 = the one before, 2 = two before...'
-                    : '0 = current candle, 1 = one candle ago, 2 = two candles ago...';
-                wrap.appendChild(bracket('['));
-                wrap.appendChild(idx);
-                wrap.appendChild(bracket(']'));
+                    ? '0 = latest swing point, 1 = the one before...' : '0 = current candle, 1 = one candle ago...';
+                wrap.appendChild(bracket('[')); wrap.appendChild(idx); wrap.appendChild(bracket(']'));
             }
             return wrap;
         }
@@ -673,7 +649,6 @@ HTML_CONTENT = r"""
                 del.title = 'Remove this rule';
                 del.addEventListener('click', () => { rules.splice(idx, 1); rerender(); });
                 row.appendChild(del);
-
                 box.appendChild(row);
             });
         }
@@ -701,9 +676,7 @@ HTML_CONTENT = r"""
                     body: JSON.stringify({ name: name, clauses: rules, overwrite: !!overwrite })
                 });
                 return await resp.json();
-            } catch (err) {
-                return { success: false, error: 'Could not reach the server.' };
-            }
+            } catch (err) { return { success: false, error: 'Could not reach the server.' }; }
         }
 
         async function saveNewCondition(overwrite) {
@@ -717,120 +690,70 @@ HTML_CONTENT = r"""
                 await loadSavedConditions();
             } else if (result.exists) {
                 if (confirm('A condition named "' + name + '" already exists. Overwrite it?')) saveNewCondition(true);
-            } else {
-                setMsg(builderMsg, result.error || 'Could not save.', false);
-            }
+            } else { setMsg(builderMsg, result.error || 'Could not save.', false); }
         }
 
         function renderSavedList(folderExists) {
             savedList.innerHTML = '';
             if (folderExists === false) {
-                const warn = document.createElement('div');
-                warn.className = 'hint';
-                warn.style.color = '#ff5252';
+                const warn = document.createElement('div'); warn.className = 'hint'; warn.style.color = '#ff5252';
                 warn.textContent = 'Folder "savedConditions" not found. Create it next to the python file, then press Refresh.';
-                savedList.appendChild(warn);
-                return;
+                savedList.appendChild(warn); return;
             }
             if (savedConditions.length === 0) {
-                const empty = document.createElement('div');
-                empty.className = 'hint';
-                empty.textContent = 'No saved conditions yet.';
-                savedList.appendChild(empty);
-                return;
+                const empty = document.createElement('div'); empty.className = 'hint'; empty.textContent = 'No saved conditions yet.';
+                savedList.appendChild(empty); return;
             }
 
             savedConditions.forEach(c => {
-                const item = document.createElement('div');
-                item.className = 'saved-item';
+                const item = document.createElement('div'); item.className = 'saved-item';
+                const head = document.createElement('div'); head.className = 'saved-head';
 
-                const head = document.createElement('div');
-                head.className = 'saved-head';
-
-                const cb = document.createElement('input');
-                cb.type = 'checkbox';
-                cb.checked = activeNames.has(c.name);
+                const cb = document.createElement('input'); cb.type = 'checkbox'; cb.checked = activeNames.has(c.name);
                 cb.addEventListener('change', () => {
                     if (cb.checked) activeNames.add(c.name); else activeNames.delete(c.name);
                     if (isSimulating && lastFetchedData.length > 0) runSimulation(lastFetchedData);
                 });
                 head.appendChild(cb);
 
-                const info = document.createElement('div');
-                info.className = 'saved-info';
-                const nm = document.createElement('div');
-                nm.className = 'saved-name';
-                nm.textContent = c.name;
-                const ds = document.createElement('div');
-                ds.className = 'saved-desc';
-                ds.textContent = describeCondition(c);
-                info.appendChild(nm);
-                info.appendChild(ds);
-                head.appendChild(info);
+                const info = document.createElement('div'); info.className = 'saved-info';
+                const nm = document.createElement('div'); nm.className = 'saved-name'; nm.textContent = c.name;
+                const ds = document.createElement('div'); ds.className = 'saved-desc'; ds.textContent = describeCondition(c);
+                info.appendChild(nm); info.appendChild(ds); head.appendChild(info);
 
-                const toggle = document.createElement('button');
-                toggle.className = 'small-btn';
-                toggle.textContent = 'View / Edit';
-                head.appendChild(toggle);
-                item.appendChild(head);
+                const toggle = document.createElement('button'); toggle.className = 'small-btn'; toggle.textContent = 'View / Edit';
+                head.appendChild(toggle); item.appendChild(head);
 
-                const editor = document.createElement('div');
-                editor.className = 'saved-editor';
-                editor.style.display = 'none';
+                const editor = document.createElement('div'); editor.className = 'saved-editor'; editor.style.display = 'none';
                 item.appendChild(editor);
 
                 let draft = null;
-
                 function buildEditor() {
                     editor.innerHTML = '';
-                    const box = document.createElement('div');
-                    renderRules(box, draft);
-                    editor.appendChild(box);
-
-                    const btns = document.createElement('div');
-                    btns.className = 'row-btns';
-                    const addBtn = document.createElement('button');
-                    addBtn.className = 'small-btn';
-                    addBtn.textContent = '+ Add rule';
+                    const box = document.createElement('div'); renderRules(box, draft); editor.appendChild(box);
+                    const btns = document.createElement('div'); btns.className = 'row-btns';
+                    const addBtn = document.createElement('button'); addBtn.className = 'small-btn'; addBtn.textContent = '+ Add rule';
                     addBtn.addEventListener('click', () => { draft.push(newRule()); renderRules(box, draft); });
-                    const saveBtn = document.createElement('button');
-                    saveBtn.className = 'small-btn save-btn';
-                    saveBtn.textContent = 'Save changes';
-                    btns.appendChild(addBtn);
-                    btns.appendChild(saveBtn);
-                    editor.appendChild(btns);
-
-                    const msg = document.createElement('div');
-                    msg.className = 'msg';
-                    editor.appendChild(msg);
-
+                    const saveBtn = document.createElement('button'); saveBtn.className = 'small-btn save-btn'; saveBtn.textContent = 'Save changes';
+                    btns.appendChild(addBtn); btns.appendChild(saveBtn); editor.appendChild(btns);
+                    
+                    const msg = document.createElement('div'); msg.className = 'msg'; editor.appendChild(msg);
                     saveBtn.addEventListener('click', async () => {
                         const err = validateRules(draft);
                         if (err) { setMsg(msg, err, false); return; }
                         const result = await postSave(c.name, draft, true);
                         if (result.success) {
-                            c.clauses = cloneRules(draft);
-                            ds.textContent = describeCondition(c);
+                            c.clauses = cloneRules(draft); ds.textContent = describeCondition(c);
                             setMsg(msg, 'Changes saved to "' + c.name + '.json"', true);
                             if (isSimulating && activeNames.has(c.name) && lastFetchedData.length > 0) runSimulation(lastFetchedData);
-                        } else {
-                            setMsg(msg, result.error || 'Could not save.', false);
-                        }
+                        } else { setMsg(msg, result.error || 'Could not save.', false); }
                     });
                 }
 
                 toggle.addEventListener('click', () => {
-                    if (editor.style.display === 'none') {
-                        draft = cloneRules(c.clauses);
-                        buildEditor();
-                        editor.style.display = 'block';
-                        toggle.textContent = 'Close';
-                    } else {
-                        editor.style.display = 'none';
-                        toggle.textContent = 'View / Edit';
-                    }
+                    if (editor.style.display === 'none') { draft = cloneRules(c.clauses); buildEditor(); editor.style.display = 'block'; toggle.textContent = 'Close';
+                    } else { editor.style.display = 'none'; toggle.textContent = 'View / Edit'; }
                 });
-
                 savedList.appendChild(item);
             });
         }
@@ -840,44 +763,28 @@ HTML_CONTENT = r"""
                 const resp = await fetch('/api/conditions');
                 const result = await resp.json();
                 savedConditions = result.conditions || [];
-                // forget checked names that no longer exist as files
                 const existing = new Set(savedConditions.map(c => c.name));
                 activeNames = new Set([...activeNames].filter(n => existing.has(n)));
                 renderSavedList(result.folderExists);
                 if (isSimulating && lastFetchedData.length > 0) runSimulation(lastFetchedData);
-            } catch (err) {
-                console.error(err);
-            }
+            } catch (err) { console.error(err); }
         }
 
-        document.getElementById('add-rule-btn').addEventListener('click', () => {
-            builderRules.push(newRule());
-            renderRules(rulesBox, builderRules);
-        });
+        document.getElementById('add-rule-btn').addEventListener('click', () => { builderRules.push(newRule()); renderRules(rulesBox, builderRules); });
         document.getElementById('save-cond-btn').addEventListener('click', () => saveNewCondition(false));
         document.getElementById('refresh-cond-btn').addEventListener('click', loadSavedConditions);
-        document.getElementById('builder-toggle').addEventListener('click', () => {
-            builderPanel.style.display = (builderPanel.style.display === 'flex') ? 'none' : 'flex';
-        });
+        document.getElementById('builder-toggle').addEventListener('click', () => { builderPanel.style.display = (builderPanel.style.display === 'flex') ? 'none' : 'flex'; });
 
         builderRules.push(newRule());
         renderRules(rulesBox, builderRules);
         loadSavedConditions();
 
-        function getActiveConditions() {
-            return savedConditions.filter(c => activeNames.has(c.name));
-        }
+        function getActiveConditions() { return savedConditions.filter(c => activeNames.has(c.name)); }
 
-        // Builds a zigzag series with EXACTLY one entry per candle (same times as the candle series).
-        // Pivots keep their value, bars in between are linearly interpolated (visually identical to the
-        // straight segments the line already drew), bars outside the first/last pivot are whitespace.
-        // Keeping both series on an identical time list prevents the chart's internal time axis from
-        // ever being built from a much shorter list (which squashed the line + markers to the left).
         function buildAlignedZigzag(data, pivots) {
             const timeToIdx = new Map();
             for (let i = 0; i < data.length; i++) timeToIdx.set(data[i].time, i);
 
-            // pivots -> [{idx, price}], sorted by candle index, one pivot per index (last wins)
             let pts = [];
             for (const p of pivots) {
                 const idx = timeToIdx.get(p.time);
@@ -892,11 +799,9 @@ HTML_CONTENT = r"""
             }
 
             const out = new Array(data.length);
-            for (let i = 0; i < data.length; i++) out[i] = { time: data[i].time }; // whitespace by default
-
-            if (clean.length === 1) {
-                out[clean[0].idx] = { time: data[clean[0].idx].time, value: clean[0].price };
-            }
+            for (let i = 0; i < data.length; i++) out[i] = { time: data[i].time }; 
+            if (clean.length === 1) out[clean[0].idx] = { time: data[clean[0].idx].time, value: clean[0].price };
+            
             for (let k = 0; k < clean.length - 1; k++) {
                 const a = clean[k], b = clean[k + 1];
                 const span = b.idx - a.idx;
@@ -910,7 +815,6 @@ HTML_CONTENT = r"""
 
         function runSimulation(data) {
             if (!isSimulating) return;
-
             const activeConds = getActiveConditions();
             if (activeConds.length === 0) {
                 simSubtitle.innerText = 'No condition selected: open "Conditions" and check at least one saved condition to enable BUYs.';
@@ -921,24 +825,20 @@ HTML_CONTENT = r"""
             
             let totalTrades = 0, winningTrades = 0, totalProfit = 0;
             let markers = [];
-            let arrExtreme = [], validIdx = []; 
+            let arrExtreme = [], validIdx = [], pivotArr = [], lastPivotLow = -1, lastPivotHigh = -1;
             
             const investAmount = parseFloat(investInput.value) || 100;
-            let inPosition = false;
-            let entryPrice = 0, stopLoss = 0, takeProfit = 0, unitsBought = 0;
+            let inPosition = false, entryPrice = 0, stopLoss = 0, takeProfit = 0, unitsBought = 0;
 
-            // Prefix sums of closes (for SMA of any period at any past candle)
             const prefix = new Array(data.length + 1).fill(0);
             for (let i = 0; i < data.length; i++) prefix[i + 1] = prefix[i] + data[i].close;
-            // Per-candle quick low / quick high flags (for "Quick Low [n]")
-            const qlArr = new Array(data.length).fill(0);
-            const qhArr = new Array(data.length).fill(0);
+            const qlArr = new Array(data.length).fill(0), qhArr = new Array(data.length).fill(0);
 
-            // n-th latest confirmed local low (wantLow = true) or high (false), as known right now
             const getPivot = (wantLow, k) => {
+                const list = USE_PIVOT_LAYER_FOR_CONDITIONS ? pivotArr : validIdx;
                 let count = 0;
-                for (let q = validIdx.length - 1; q >= 0; q--) {
-                    const e = arrExtreme[validIdx[q]];
+                for (let q = list.length - 1; q >= 0; q--) {
+                    const e = arrExtreme[list[q]];
                     if (e.isLow === wantLow) {
                         if (count === k) return e.price;
                         count++;
@@ -947,22 +847,16 @@ HTML_CONTENT = r"""
                 return undefined;
             };
 
-            // Value of an operand at candle index i
             const valueOf = (o, i) => {
                 switch (o.type) {
                     case 'num': return Number(o.value);
-                    case 'open': case 'high': case 'low': case 'close': {
-                        const j = i - o.n;
-                        return j < 0 ? undefined : data[j][o.type];
-                    }
+                    case 'open': case 'high': case 'low': case 'close': { const j = i - o.n; return j < 0 ? undefined : data[j][o.type]; }
                     case 'sma': {
-                        const j = i - o.n;
-                        const p = Math.max(1, o.period | 0);
+                        const j = i - o.n, p = Math.max(1, o.period | 0);
                         if (j < 0 || j + 1 < p) return undefined;
                         return (prefix[j + 1] - prefix[j + 1 - p]) / p;
                     }
-                    case 'lowPivot': return getPivot(true, o.n);
-                    case 'highPivot': return getPivot(false, o.n);
+                    case 'lowPivot': return getPivot(true, o.n); case 'highPivot': return getPivot(false, o.n);
                     case 'quickLow': { const j = i - o.n; return j < 0 ? undefined : qlArr[j]; }
                     case 'quickHigh': { const j = i - o.n; return j < 0 ? undefined : qhArr[j]; }
                 }
@@ -970,54 +864,91 @@ HTML_CONTENT = r"""
             };
 
             const evalClause = (cl, i) => {
-                const a = valueOf(cl.left, i);
-                const b = valueOf(cl.right, i);
+                const a = valueOf(cl.left, i), b = valueOf(cl.right, i);
                 if (a === undefined || b === undefined || isNaN(a) || isNaN(b)) return false;
                 const tol = 1e-9 * Math.max(1, Math.abs(a), Math.abs(b));
                 switch (cl.op) {
-                    case '>': return a > b;
-                    case '<': return a < b;
-                    case '>=': return a >= b;
-                    case '<=': return a <= b;
-                    case '==': return Math.abs(a - b) <= tol;
-                    case '!=': return Math.abs(a - b) > tol;
+                    case '>': return a > b; case '<': return a < b; case '>=': return a >= b;
+                    case '<=': return a <= b; case '==': return Math.abs(a - b) <= tol; case '!=': return Math.abs(a - b) > tol;
                 }
                 return false;
             };
 
-            for (let i = 4; i < data.length; i++) {
-                const t0 = data[i], t1 = data[i-1], t2 = data[i-2], t3 = data[i-3], t4 = data[i-4];
+            for (let i = 3; i < data.length; i++) {
+                const t0 = data[i], t1 = data[i-1], t2 = data[i-2], t3 = data[i-3], enoughB = i >= 4;
+                const t4 = enoughB ? data[i-4] : null;
 
                 const qlA = t2.low > t1.low && t1.low <= t0.low && t3.low > t1.low && t1.high < t0.high;
                 const qhA = t2.high < t1.high && t1.high >= t0.high && t3.high < t1.high && t1.low > t0.low;
                 
                 const noExtremA = !qlA && !qhA;
-                const qlB = noExtremA && (t3.low > t2.low && t2.low <= t1.low && t4.low > t2.low && t2.high >= t1.high && t2.low < t0.low);
-                const qhB = noExtremA && (t3.high < t2.high && t2.high >= t1.high && t4.high < t2.high && t2.low <= t1.low && t2.high > t0.high);
+                const qlB = enoughB && noExtremA && (t3.low > t2.low && t2.low <= t1.low && t4.low > t2.low && t2.high >= t1.high && t2.low < t0.low);
+                const qhB = enoughB && noExtremA && (t3.high < t2.high && t2.high >= t1.high && t4.high < t2.high && t2.low <= t1.low && t2.high > t0.high);
                 
-                const isQuickLow = qlA || qlB;
-                const isQuickHigh = qhA || qhB;
-                qlArr[i] = isQuickLow ? 1 : 0;
-                qhArr[i] = isQuickHigh ? 1 : 0;
+                const isQuickLow = qlA || qlB, isQuickHigh = qhA || qhB;
+                qlArr[i] = isQuickLow ? 1 : 0; qhArr[i] = isQuickHigh ? 1 : 0;
 
                 if (isQuickLow || isQuickHigh) {
-                    let isLow = isQuickLow;
-                    let extTime = isQuickLow ? (qlA ? t1.time : t2.time) : (qhA ? t1.time : t2.time);
-                    let extPrice = isQuickLow ? (qlA ? t1.low : t2.low) : (qhA ? t1.high : t2.high);
+                    const isLow = isQuickLow;
+                    const extTime = isLow ? (qlA ? t1.time : t2.time) : (qhA ? t1.time : t2.time);
+                    const extPrice = isLow ? (qlA ? t1.low : t2.low) : (qhA ? t1.high : t2.high);
                     
-                    let extObj = { time: extTime, price: extPrice, isLow: isLow };
-                    let currentIdx = arrExtreme.length;
-                    arrExtreme.push(extObj);
+                    const extObj = { time: extTime, price: extPrice, isLow: isLow, isFalse: false };
+                    const currentIdx = arrExtreme.length; arrExtreme.push(extObj);
                     
-                    if (validIdx.length === 0) {
-                        validIdx.push(currentIdx);
-                    } else {
-                        let lastValidExt = arrExtreme[validIdx[validIdx.length - 1]];
-                        if (isLow !== lastValidExt.isLow) {
-                            validIdx.push(currentIdx);
+                    if (validIdx.length === 0) validIdx.push(currentIdx);
+                    else {
+                        const lastValidIdx = validIdx[validIdx.length - 1], lastValidExt = arrExtreme[lastValidIdx];
+                        if (isLow !== lastValidExt.isLow) validIdx.push(currentIdx);
+                        else {
+                            const keepNew = isLow ? (extPrice < lastValidExt.price) : (extPrice > lastValidExt.price);
+                            if (keepNew) { lastValidExt.isFalse = true; validIdx[validIdx.length - 1] = currentIdx; }
+                            else extObj.isFalse = true;
+                        }
+                    }
+                }
+
+                if (pivotArr.length > 0) {
+                    pivotArr = pivotArr.filter(pi => !arrExtreme[pi].isFalse);
+                    lastPivotLow = -1; lastPivotHigh = -1;
+                    for (const pi of pivotArr) { if (arrExtreme[pi].isLow) lastPivotLow = pi; else lastPivotHigh = pi; }
+                }
+
+                if (isQuickLow || isQuickHigh) {
+                    const newIdx = arrExtreme.length - 1, ne = arrExtreme[newIdx];
+                    if (!ne.isFalse) {
+                        const pivCount = pivotArr.length;
+                        if (pivCount <= 1) {
+                            pivotArr.push(newIdx); if (ne.isLow) lastPivotLow = newIdx; else lastPivotHigh = newIdx;
                         } else {
-                            let keepNew = isLow ? (extPrice < lastValidExt.price) : (extPrice > lastValidExt.price);
-                            if (keepNew) validIdx[validIdx.length - 1] = currentIdx;
+                            const lastPivotArrIdx = pivotArr[pivCount - 1], lastIsLow = arrExtreme[lastPivotArrIdx].isLow;
+                            if (!ne.isLow) {
+                                const prevHighPrice = lastPivotHigh >= 0 ? arrExtreme[lastPivotHigh].price : null;
+                                if (prevHighPrice === null || ne.price > prevHighPrice) {
+                                    if (!lastIsLow && lastPivotHigh >= 0) {
+                                        let bestLowIdx = -1, bestLowPrice = null;
+                                        for (let j = lastPivotHigh + 1; j <= newIdx - 1; j++) {
+                                            const x = arrExtreme[j];
+                                            if (!x.isFalse && x.isLow) { if (bestLowPrice === null || x.price < bestLowPrice) { bestLowPrice = x.price; bestLowIdx = j; } }
+                                        }
+                                        if (bestLowIdx >= 0) { pivotArr.push(bestLowIdx); lastPivotLow = bestLowIdx; }
+                                    }
+                                    pivotArr.push(newIdx); lastPivotHigh = newIdx;
+                                }
+                            } else {
+                                const prevLowPrice = lastPivotLow >= 0 ? arrExtreme[lastPivotLow].price : null;
+                                if (prevLowPrice === null || ne.price < prevLowPrice) {
+                                    if (lastIsLow && lastPivotLow >= 0) {
+                                        let bestHighIdx = -1, bestHighPrice = null;
+                                        for (let j = lastPivotLow + 1; j <= newIdx - 1; j++) {
+                                            const x = arrExtreme[j];
+                                            if (!x.isFalse && !x.isLow) { if (bestHighPrice === null || x.price > bestHighPrice) { bestHighPrice = x.price; bestHighIdx = j; } }
+                                        }
+                                        if (bestHighIdx >= 0) { pivotArr.push(bestHighIdx); lastPivotHigh = bestHighIdx; }
+                                    }
+                                    pivotArr.push(newIdx); lastPivotLow = newIdx;
+                                }
+                            }
                         }
                     }
                 }
@@ -1030,8 +961,7 @@ HTML_CONTENT = r"""
                     
                     if (sellPrice > 0) {
                         const profit = (unitsBought * sellPrice) - investAmount;
-                        totalTrades++;
-                        totalProfit += profit;
+                        totalTrades++; totalProfit += profit;
                         if (profit > 0) winningTrades++;
                         
                         const markerColor = profit >= 0 ? '#26a69a' : '#ef5350';
@@ -1040,11 +970,8 @@ HTML_CONTENT = r"""
                     }
                 } 
                 else if (activeConds.length > 0 && activeConds.every(c => c.clauses.every(cl => evalClause(cl, i)))) {
-                    entryPrice = t0.close;
-                    unitsBought = investAmount / entryPrice;
+                    entryPrice = t0.close; unitsBought = investAmount / entryPrice;
                     
-                    // Structural low used for the stop: the quick-low pivot if there is one,
-                    // otherwise the latest confirmed local low below the entry, otherwise this candle's low
                     const latestLow = getPivot(true, 0);
                     let structuralLow;
                     if (isQuickLow) structuralLow = qlA ? t1.low : t2.low;
@@ -1062,7 +989,7 @@ HTML_CONTENT = r"""
                 }
             }
 
-            const pivots = validIdx.map(vi => arrExtreme[vi]);
+            const pivots = pivotArr.map(pi => arrExtreme[pi]);
             const alignedZigzag = buildAlignedZigzag(data, pivots);
             
             applyOverlays(alignedZigzag, markers);
@@ -1099,7 +1026,7 @@ HTML_CONTENT = r"""
                                 autocompleteList.style.display = 'none';
                                 priceDisplay.innerText = "Loading...";
                                 priceDisplay.className = "price neutral";
-                                switchAsset(); // clears old data, resets sim, and resets the camera once new data arrives
+                                switchAsset(); 
                             });
                             autocompleteList.appendChild(div);
                         });
@@ -1112,7 +1039,6 @@ HTML_CONTENT = r"""
             if (e.target !== tickerInput && e.target !== autocompleteList) autocompleteList.style.display = 'none';
         });
 
-        // True when the freshly fetched candles are identical to what the chart already shows
         function isSameData(a, b) {
             if (!a || !b || a.length !== b.length || a.length === 0) return false;
             const n = a.length;
@@ -1125,38 +1051,95 @@ HTML_CONTENT = r"""
             return true;
         }
 
+        function getActivePeriodVal() {
+            const v = periodType.value;
+            if (v === 'day') return periodValDay.value;
+            if (v === 'week') return periodValWeek.value;
+            if (v === 'month') return periodValMonth.value;
+            if (v === 'year') return periodValYear.value;
+            return '';
+        }
+
         async function fetchChartData(forceZoomReset = false) {
             if (!chart) return;
             if (forceZoomReset) needsReset = true;
 
-            const keyNow = () => `${currentTrackingAsset}|${tfNum.value}|${tfUnit.value}|${candleInterval.value}`;
+            const pType = periodType.value;
+            const pVal = getActivePeriodVal();
+            const cNum = candleNum.value;
+            const cUnit = candleUnit.value;
+
+            const keyNow = () => `${currentTrackingAsset}|${pType}|${pVal}|${cNum}|${cUnit}`;
             const key = keyNow();
             
-            errorLog.innerText = "";
             try {
-                const response = await fetch(`/api/ohlc?ticker=${encodeURIComponent(currentTrackingAsset)}&num=${tfNum.value}&unit=${tfUnit.value}&interval=${candleInterval.value}`);
+                const url = `/api/ohlc?ticker=${encodeURIComponent(currentTrackingAsset)}&period_type=${pType}&period_val=${encodeURIComponent(pVal)}&candle_num=${cNum}&candle_unit=${cUnit}`;
+                const response = await fetch(url);
                 const result = await response.json();
 
-                // Ignore responses for an asset/setting you've already switched away from
                 if (key !== keyNow()) return;
                 
+                // INLINE DOWNLOAD BUTTON TRIGGER
+                if (result.needs_download) {
+                    pauseAutoRefresh = true; // Prevents background fetch from wiping out download prompt
+                    
+                    if (!document.getElementById('inline-dl-btn')) {
+                        errorLog.innerHTML = `
+                            <span style="color: #FFEB3B;">${result.error}</span> 
+                            <button id="inline-dl-btn" style="padding: 5px 12px; font-size: 13px; border-radius: 4px; background: #2962FF; color: white; border: none; cursor: pointer; font-weight: bold; transition: 0.2s;">
+                                &#8681; Download Missing Data
+                            </button>
+                        `;
+                        
+                        document.getElementById('inline-dl-btn').addEventListener('click', async function() {
+                            this.disabled = true;
+                            this.innerText = "Downloading... (This may take a minute)";
+                            this.style.background = "#434651";
+                            
+                            const polyKey = document.getElementById('polygon-key').value.trim();
+                            const dlUrl = `/api/download_data?ticker=${encodeURIComponent(currentTrackingAsset)}&period_type=${pType}&period_val=${encodeURIComponent(pVal)}&polygon_key=${encodeURIComponent(polyKey)}`;
+                            
+                            try {
+                                const dlRes = await fetch(dlUrl);
+                                const dlResult = await dlRes.json();
+                                
+                                if (dlResult.success) {
+                                    errorLog.innerHTML = `<span style="color: #26a69a;">Download complete! Processing chart...</span>`;
+                                    pauseAutoRefresh = false; // Allow fetch to resume
+                                    fetchChartData(forceZoomReset);
+                                } else {
+                                    errorLog.innerHTML = `<span style="color: #ef5350;">Download Failed: ${dlResult.error}</span>`;
+                                    pauseAutoRefresh = true; // Keep paused so error persists
+                                }
+                            } catch (err) {
+                                errorLog.innerHTML = `<span style="color: #ef5350;">Network Error during download.</span>`;
+                                pauseAutoRefresh = true;
+                            }
+                        });
+                    }
+                    candlestickSeries.setData([]);
+                    return;
+                }
+
                 if (result.success === false) {
-                    errorLog.innerText = "API Error: " + result.error;
+                    pauseAutoRefresh = true; // Prevent loop from spamming errors
+                    errorLog.innerHTML = `<span style="color:#ff5252">API Error: ${result.error}</span>`;
                     candlestickSeries.setData([]);
                     return;
                 }
                 
+                // Clear errors on success and unpause
+                errorLog.innerHTML = "";
+                pauseAutoRefresh = false;
+
                 const data = result.data;
                 if (data.length === 0) return;
 
-                // Nothing changed since the last refresh: don't touch the chart at all.
-                // (Re-setting identical data was one of the triggers of the squashed-line glitch.)
                 if (!needsReset && isSameData(data, lastFetchedData)) {
                     updatePriceText(data[data.length - 1].close);
                     return;
                 }
 
-                // Block bounds-clamping while the data swaps
                 if (needsReset) isResettingZoom = true;
 
                 lastFetchedData = data; 
@@ -1171,9 +1154,7 @@ HTML_CONTENT = r"""
                 if (needsReset) {
                     needsReset = false;
                     resetCamera();
-                } else {
-                    checkCameraBounds(); 
-                }
+                } else { checkCameraBounds(); }
             } catch (error) { console.error(error); }
         }
 
@@ -1184,7 +1165,9 @@ HTML_CONTENT = r"""
         }
 
         fetchChartData(true);
-        setInterval(() => fetchChartData(false), 5000); 
+        setInterval(() => {
+            if (!pauseAutoRefresh) fetchChartData(false);
+        }, 5000); 
 
         window.addEventListener('resize', () => {
             if (chart) chart.resize(container.offsetWidth, container.offsetHeight);
@@ -1196,28 +1179,19 @@ HTML_CONTENT = r"""
 
 @app.route("/")
 def get_ui():
-    # Returned as-is (no Jinja templating), so JS braces and backticks are never touched
     return HTML_CONTENT
 
-# ------------------------------------------------------------
-# Saved conditions (JSON files in ./savedConditions)
-# ------------------------------------------------------------
 def clean_name(name):
-    # Remove characters that are not allowed in file names
     name = re.sub(r'[<>:"/\\|?*\x00-\x1f]', '', str(name)).strip().strip('.').strip()
     return name[:60].strip()
 
-def is_int(x):
-    return isinstance(x, int) and not isinstance(x, bool)
-
-def is_num(x):
-    return isinstance(x, (int, float)) and not isinstance(x, bool)
+def is_int(x): return isinstance(x, int) and not isinstance(x, bool)
+def is_num(x): return isinstance(x, (int, float)) and not isinstance(x, bool)
 
 def valid_operand(o, allow_num):
     if not isinstance(o, dict): return False
     t = o.get('type')
-    if t == 'num':
-        return allow_num and is_num(o.get('value'))
+    if t == 'num': return allow_num and is_num(o.get('value'))
     if t not in VALUE_TYPES: return False
     n = o.get('n')
     if not is_int(n) or n < 0 or n > 100000: return False
@@ -1227,8 +1201,7 @@ def valid_operand(o, allow_num):
     return True
 
 def validate_clauses(clauses):
-    if not isinstance(clauses, list) or len(clauses) == 0:
-        return False
+    if not isinstance(clauses, list) or len(clauses) == 0: return False
     for c in clauses:
         if not isinstance(c, dict): return False
         if c.get('op') not in ALLOWED_OPS: return False
@@ -1236,7 +1209,6 @@ def validate_clauses(clauses):
         if not valid_operand(c.get('right'), True): return False
     return True
 
-# --- Old file format (variable keys like "sma20", "lowPivot0", "close1") -> new operand format ---
 def migrate_operand(key):
     m = re.fullmatch(r'(open|high|low|close)(\d*)', key)
     if m: return {"type": m.group(1), "n": int(m.group(2) or 0)}
@@ -1248,14 +1220,13 @@ def migrate_operand(key):
     return None
 
 def migrate_clause(c):
-    if not isinstance(c, dict) or isinstance(c.get('left'), dict):
-        return c  # already in the new format
+    if not isinstance(c, dict) or isinstance(c.get('left'), dict): return c 
     left = migrate_operand(str(c.get('left')))
     if left is None: return None
     if c.get('rightType') == 'num':
         right = {"type": "num", "value": c.get('right')}
     else:
-        if c.get('mult', 1) != 1: return None  # multipliers no longer exist
+        if c.get('mult', 1) != 1: return None  
         right = migrate_operand(str(c.get('right')))
         if right is None: return None
     return {"left": left, "op": c.get('op'), "right": right}
@@ -1268,119 +1239,276 @@ def normalize_clauses(clauses):
 
 @app.route("/api/conditions")
 def list_conditions():
-    if not os.path.isdir(COND_DIR):
-        return jsonify({"folderExists": False, "conditions": []})
+    if not os.path.isdir(COND_DIR): return jsonify({"folderExists": False, "conditions": []})
     conditions = []
     for fname in sorted(os.listdir(COND_DIR)):
         if not fname.lower().endswith('.json'): continue
         try:
-            with open(os.path.join(COND_DIR, fname), 'r', encoding='utf-8') as f:
-                data = json.load(f)
+            with open(os.path.join(COND_DIR, fname), 'r', encoding='utf-8') as f: data = json.load(f)
             clauses = normalize_clauses(data.get('clauses'))
             if clauses is None or not validate_clauses(clauses): continue
-            conditions.append({"name": fname[:-5], "clauses": clauses})  # name = file name
-        except Exception:
-            continue
+            conditions.append({"name": fname[:-5], "clauses": clauses})
+        except Exception: continue
     return jsonify({"folderExists": True, "conditions": conditions})
 
 @app.route("/api/conditions/save", methods=["POST"])
 def save_condition():
-    if not os.path.isdir(COND_DIR):
-        return jsonify({"success": False, "error": 'Folder "savedConditions" not found next to the python file. Create it first.'})
+    if not os.path.isdir(COND_DIR): return jsonify({"success": False, "error": 'Folder "savedConditions" not found next to the python file. Create it first.'})
     body = request.get_json(silent=True) or {}
     name = clean_name(body.get('name', ''))
     clauses = body.get('clauses')
-    if not name:
-        return jsonify({"success": False, "error": "Invalid name (use letters, numbers, spaces, - and _)."})
-    if not validate_clauses(clauses):
-        return jsonify({"success": False, "error": "Invalid rules."})
+    if not name: return jsonify({"success": False, "error": "Invalid name."})
+    if not validate_clauses(clauses): return jsonify({"success": False, "error": "Invalid rules."})
     path = os.path.join(COND_DIR, name + ".json")
-    if os.path.exists(path) and not body.get('overwrite'):
-        return jsonify({"success": False, "exists": True})
+    if os.path.exists(path) and not body.get('overwrite'): return jsonify({"success": False, "exists": True})
     try:
-        with open(path, 'w', encoding='utf-8') as f:
-            json.dump({"name": name, "clauses": clauses}, f, indent=2, ensure_ascii=False)
+        with open(path, 'w', encoding='utf-8') as f: json.dump({"name": name, "clauses": clauses}, f, indent=2, ensure_ascii=False)
         return jsonify({"success": True, "name": name})
-    except Exception as e:
-        return jsonify({"success": False, "error": str(e)})
+    except Exception as e: return jsonify({"success": False, "error": str(e)})
 
 @app.route("/api/search")
 def search_ticker():
-    query = request.args.get('q', '')
-    if not query: return jsonify([])
-    url = f"https://query2.finance.yahoo.com/v1/finance/search?q={query}&quotesCount=6&newsCount=0"
-    headers = {'User-Agent': 'Mozilla/5.0'}
+    query = request.args.get('q', '').upper()
+    results = []
+    
+    if query:
+        url = f"https://query2.finance.yahoo.com/v1/finance/search?q={query}&quotesCount=6&newsCount=0"
+        headers = {'User-Agent': 'Mozilla/5.0'}
+        try:
+            resp = requests.get(url, headers=headers, timeout=5)
+            data = resp.json()
+            quotes = data.get('quotes', [])
+            for q in quotes:
+                if 'symbol' in q:
+                    results.append({'symbol': q['symbol'], 'name': q.get('shortname') or q.get('longname') or ''})
+        except Exception as e:
+            pass
+            
+    return jsonify(results)
+
+def parse_ddmmyy(period_type, period_val):
+    start_date = None
+    end_date = None
+    if period_type == 'day' and period_val:
+        start_date = datetime.datetime.strptime(period_val, '%d/%m/%y').replace(tzinfo=datetime.timezone.utc)
+        end_date = start_date + datetime.timedelta(days=1)
+    elif period_type == 'week' and period_val:
+        base_date = datetime.datetime.strptime(period_val, '%d/%m/%y').replace(tzinfo=datetime.timezone.utc)
+        start_date = base_date - datetime.timedelta(days=base_date.weekday()) # Set to Monday
+        end_date = start_date + datetime.timedelta(days=7)
+    elif period_type == 'month' and period_val:
+        start_date = datetime.datetime.strptime(period_val, '%m/%y').replace(tzinfo=datetime.timezone.utc)
+        if start_date.month == 12: end_date = datetime.datetime(start_date.year + 1, 1, 1, tzinfo=datetime.timezone.utc)
+        else: end_date = datetime.datetime(start_date.year, start_date.month + 1, 1, tzinfo=datetime.timezone.utc)
+    elif period_type == 'year' and period_val:
+        year = int(period_val)
+        start_date = datetime.datetime(year, 1, 1, tzinfo=datetime.timezone.utc)
+        end_date = datetime.datetime(year + 1, 1, 1, tzinfo=datetime.timezone.utc)
+        
+    return pd.to_datetime(start_date, utc=True) if start_date else None, pd.to_datetime(end_date, utc=True) if end_date else None
+
+
+@app.route("/api/download_data")
+def download_data():
+    ticker = request.args.get('ticker', 'BTC-USD')
+    period_type = request.args.get('period_type', '')
+    period_val = request.args.get('period_val', '')
+    polygon_key = request.args.get('polygon_key', '')
+    
     try:
-        resp = requests.get(url, headers=headers, timeout=5)
-        data = resp.json()
-        quotes = data.get('quotes', [])
-        results = [{'symbol': q['symbol'], 'name': q.get('shortname') or q.get('longname') or ''} for q in quotes if 'symbol' in q]
-        return jsonify(results)
+        start_date, end_date = parse_ddmmyy(period_type, period_val)
+        if not start_date or not end_date:
+            return jsonify({"success": False, "error": "Invalid date given for downloading."})
+            
+        is_crypto = ticker.endswith('-USD')
+        all_data = []
+
+        if is_crypto:
+            # BINANCE CRYPTO DOWNLOADER (Free)
+            symbol = ticker.replace('-USD', 'USDT')
+            url = "https://api.binance.com/api/v3/klines"
+            
+            start_ms = int(start_date.timestamp() * 1000)
+            end_ms = int(end_date.timestamp() * 1000)
+            current_start = start_ms
+            
+            while current_start < end_ms:
+                params = { "symbol": symbol, "interval": "1m", "startTime": current_start, "endTime": end_ms, "limit": 1000 }
+                resp = requests.get(url, params=params, timeout=10)
+                if resp.status_code != 200:
+                    return jsonify({"success": False, "error": "Failed to connect to Binance API."})
+                
+                data = resp.json()
+                if not data: break
+                    
+                for row in data:
+                    all_data.append([
+                        pd.to_datetime(row[0], unit='ms', utc=True),
+                        float(row[1]), float(row[2]), float(row[3]), float(row[4])
+                    ])
+                    
+                current_start = data[-1][0] + 60000 
+                time.sleep(0.05) 
+                
+            if not all_data:
+                return jsonify({"success": False, "error": "No historical records were found on Binance for this period."})
+                
+        else:
+            # POLYGON.IO STOCK DOWNLOADER
+            if not polygon_key:
+                return jsonify({"success": False, "error": "Polygon API Key is required to download stock data. Please enter it above the chart."})
+                
+            start_str = start_date.strftime('%Y-%m-%d')
+            end_str = end_date.strftime('%Y-%m-%d')
+            
+            url = f"https://api.polygon.io/v2/aggs/ticker/{ticker}/range/1/minute/{start_str}/{end_str}?adjusted=true&sort=asc&limit=50000&apiKey={polygon_key}"
+            
+            resp = requests.get(url, timeout=15)
+            
+            if resp.status_code == 429:
+                return jsonify({"success": False, "error": "Polygon Free Tier limit reached (5 requests/min). Please wait 60 seconds."})
+            elif resp.status_code in [401, 403]:
+                return jsonify({"success": False, "error": "Invalid Polygon API Key or unauthorized access."})
+            elif resp.status_code != 200:
+                return jsonify({"success": False, "error": f"Polygon API Error: {resp.text}"})
+                
+            data = resp.json()
+            results = data.get('results', [])
+            
+            if not results:
+                return jsonify({"success": False, "error": "No historical records found on Polygon for this period (Market might be closed or outside subscription tier)."})
+                
+            for r in results:
+                all_data.append([
+                    pd.to_datetime(r['t'], unit='ms', utc=True),
+                    float(r['o']), float(r['h']), float(r['l']), float(r['c'])
+                ])
+
+        df = pd.DataFrame(all_data, columns=['Date', 'Open', 'High', 'Low', 'Close'])
+        df.set_index('Date', inplace=True)
+        
+        filename = f"{ticker}_{start_date.strftime('%Y-%m-%d')}_to_{end_date.strftime('%Y-%m-%d')}.csv"
+        filepath = os.path.join(SAVED_DATA_DIR, filename)
+        df.to_csv(filepath)
+        
+        return jsonify({"success": True})
+        
     except Exception as e:
-        return jsonify([])
+        return jsonify({"success": False, "error": str(e)})
+
 
 @app.route("/api/ohlc")
 def get_ohlc():
     ticker = request.args.get('ticker', 'BTC-USD')
-    unit = request.args.get('unit', 'h')
-    num_str = request.args.get('num', '2')
-    interval = request.args.get('interval', '1m')
+    period_type = request.args.get('period_type', 'all')
+    period_val = request.args.get('period_val', '')
+    candle_num_str = request.args.get('candle_num', '5')
+    candle_unit = request.args.get('candle_unit', 'd')
     
-    delta = None
-    days_requested = float('inf')
-    
-    if unit != 'max':
-        try:
-            num = int(num_str)
-            if unit == 'h': delta = datetime.timedelta(hours=num)
-            elif unit == 'd': delta = datetime.timedelta(days=num)
-            elif unit == 'w': delta = datetime.timedelta(weeks=num)
-            elif unit == 'mo': delta = datetime.timedelta(days=num * 30)
-            elif unit == 'y': delta = datetime.timedelta(days=num * 365)
-            days_requested = delta.total_seconds() / 86400
-        except:
-            delta = datetime.timedelta(days=5)
-            days_requested = 5
-
-    if interval == '1m' and days_requested > 7: return jsonify({"success": False, "error": "Yahoo/Binance limits 1-minute candles to a maximum period of 7 days."})
-    elif interval in ['5m', '15m'] and days_requested > 60: return jsonify({"success": False, "error": f"API limits {interval} candles to a maximum period of 60 days."})
-    elif interval == '1h' and days_requested > 730: return jsonify({"success": False, "error": "API limits 1-hour candles to a maximum period of 2 years."})
-
-    if days_requested <= 7: yf_period = '7d'
-    elif days_requested <= 60: yf_period = '60d'
-    elif days_requested <= 365: yf_period = '1y'
-    elif days_requested <= 730: yf_period = '2y'
-    elif days_requested <= 3650: yf_period = '10y'
-    else: yf_period = 'max'
+    try:
+        c_num = int(candle_num_str)
+        if c_num < 1: c_num = 1
+    except:
+        c_num = 5
 
     try:
-        if ticker.endswith('-USD') and interval == '1m':
-            binance_sym = ticker.replace('-USD', 'USDT')
-            limit = min(1000, int(delta.total_seconds() / 60) + 5) if delta else 1000
-            url = f"https://api.binance.com/api/v3/klines?symbol={binance_sym}&interval=1m&limit={limit}"
-            try:
-                resp = requests.get(url, timeout=3)
-                if resp.status_code == 200:
-                    data = resp.json()
-                    records = [{'time': int(row[0]) // 1000, 'open': float(row[1]), 'high': float(row[2]), 'low': float(row[3]), 'close': float(row[4])} for row in data]
-                    return jsonify({"success": True, "data": records})
-            except Exception:
-                pass 
+        start_date, end_date = parse_ddmmyy(period_type, period_val)
+    except Exception:
+        start_date, end_date = None, None
 
-        df = yf.Ticker(ticker).history(period=yf_period, interval=interval)
-        if df.empty: return jsonify({"success": False, "error": f"No data found for {ticker} using a {interval} candle size."})
+    try:
+        df = pd.DataFrame()
+        
+        # --- A. Check for Auto-Downloaded Local Data ---
+        if os.path.exists(SAVED_DATA_DIR):
+            files = glob.glob(os.path.join(SAVED_DATA_DIR, f"{ticker}_*.csv"))
+            if files:
+                dfs = []
+                for f in files:
+                    try:
+                        df_temp = pd.read_csv(f)
+                        df_temp['Date'] = pd.to_datetime(df_temp['Date'], utc=True)
+                        df_temp.set_index('Date', inplace=True)
+                        dfs.append(df_temp)
+                    except: pass
+                
+                if dfs:
+                    local_df = pd.concat(dfs)
+                    local_df = local_df[~local_df.index.duplicated(keep='last')].sort_index()
+                    
+                    if start_date and end_date:
+                        mask = (local_df.index >= start_date) & (local_df.index < end_date)
+                        filtered = local_df.loc[mask]
+                        if not filtered.empty:
+                            df = filtered 
+                            
+        # --- B. Fetch from Yahoo Finance (if no local data covered the period) ---
+        if df.empty:
+            now = pd.Timestamp.utcnow()
+            days_ago = (now - start_date).total_seconds() / 86400 if start_date else float('inf')
 
-        df = df[['Open', 'High', 'Low', 'Close']].dropna()
+            if candle_unit == 'm':
+                if c_num == 1: base_interval = '1m'
+                elif c_num % 90 == 0: base_interval = '90m'
+                elif c_num % 60 == 0: base_interval = '60m'
+                elif c_num % 30 == 0: base_interval = '30m'
+                elif c_num % 15 == 0: base_interval = '15m'
+                elif c_num % 5 == 0: base_interval = '5m'
+                elif c_num % 2 == 0: base_interval = '2m'
+                else: base_interval = '1m'
+            elif candle_unit == 'h': base_interval = '1h'
+            else: base_interval = '1d'
+
+            # Trigger Download Inline Button if Yahoo Blocked It
+            if base_interval == '1m' and days_ago > 7 and period_type != 'all':
+                return jsonify({"success": False, "needs_download": True, "error": "Yahoo Finance limits 1-minute data to the last 7 days."})
+            elif base_interval in ['2m','5m','15m','30m','90m'] and days_ago > 60 and period_type != 'all':
+                return jsonify({"success": False, "needs_download": True, "error": f"Yahoo Finance limits {base_interval} data to the last 60 days."})
+            elif base_interval in ['60m','1h'] and days_ago > 730 and period_type != 'all':
+                return jsonify({"success": False, "needs_download": True, "error": "Yahoo Finance limits 1-hour data to the last 2 years."})
+
+            if period_type == 'all':
+                if candle_unit in ['m', 'h']:
+                    return jsonify({"success": False, "error": "Cannot fetch all-time data with minute or hour candles. Switch to 'Day' instead."})
+                base_interval = '1d'
+
+            kwargs = {'interval': base_interval}
+            if start_date and end_date:
+                kwargs['start'] = start_date.strftime('%Y-%m-%d')
+                kwargs['end'] = end_date.strftime('%Y-%m-%d')
+            else:
+                kwargs['period'] = 'max'
+
+            df = yf.Ticker(ticker).history(**kwargs)
+            if df.empty: return jsonify({"success": False, "error": f"No data found for {ticker} in this period."})
+            
+            df = df[['Open', 'High', 'Low', 'Close']].dropna()
+            if df.index.tz is None: df.index = df.index.tz_localize('UTC')
+            else: df.index = df.index.tz_convert('UTC')
+
+        # --- C. Universal Mathematical Resampling ---
+        if df.empty: return jsonify({"success": False, "error": "Data was fetched but contained only NaNs."})
+            
         df['High'] = df[['Open', 'High', 'Low', 'Close']].max(axis=1)
         df['Low'] = df[['Open', 'High', 'Low', 'Close']].min(axis=1)
         df = df[~df.index.duplicated(keep='last')]
         df = df.sort_index()
 
-        if delta is not None:
-            if df.index.tz is None: df.index = df.index.tz_localize('UTC')
-            else: df.index = df.index.tz_convert('UTC')
-            start_time = pd.Timestamp.utcnow() - pd.Timedelta(seconds=delta.total_seconds())
-            df = df[df.index >= start_time]
+        freq = None
+        if candle_unit == 'm': freq = f"{c_num}min"
+        elif candle_unit == 'h': freq = f"{c_num}h"
+        elif candle_unit == 'd': freq = f"{c_num}D"
+
+        if freq:
+            skip_resample = False
+            # Prevent useless resampling
+            try:
+                if not df.empty and c_num == 1 and candle_unit == 'm' and (df.index[1] - df.index[0]).total_seconds() == 60: skip_resample = True
+            except: pass
+            
+            if not skip_resample:
+                df = df.resample(freq).agg({'Open': 'first', 'High': 'max', 'Low': 'min', 'Close': 'last'}).dropna()
+                if df.empty: return jsonify({"success": False, "error": f"No data after mathematically resampling to {c_num}{candle_unit}."})
 
         df['time'] = df.index.map(lambda x: int(x.timestamp()))
         records = df[['time', 'Open', 'High', 'Low', 'Close']].rename(columns={'Open': 'open', 'High': 'high', 'Low': 'low', 'Close': 'close'}).to_dict('records')
