@@ -22,7 +22,8 @@ for directory in [COND_DIR, SAVED_DATA_DIR]:
     if not os.path.exists(directory):
         os.makedirs(directory)
 
-VALUE_TYPES = {"open", "high", "low", "close", "sma", "lowPivot", "highPivot", "quickLow", "quickHigh"}
+# --- ADDED: avgLowPivot and avgHighPivot to allowed types ---
+VALUE_TYPES = {"open", "high", "low", "close", "sma", "lowPivot", "highPivot", "avgLowPivot", "avgHighPivot", "quickLow", "quickHigh"}
 ALLOWED_OPS = {">", "<", ">=", "<=", "==", "!="}
 
 HTML_CONTENT = r"""
@@ -75,7 +76,7 @@ HTML_CONTENT = r"""
         .stat-value { font-weight: bold; font-size: 1.2em; }
         .sim-subtitle { font-size: 0.85em; color: #FFEB3B; margin-top: 5px; font-weight: bold; }
 
-        #builder-panel { display: none; flex-direction: column; align-items: stretch; width: 95%; max-width: 1100px; margin: 0 auto 15px auto; gap: 15px; text-align: left; }
+        #builder-panel { display: none; flex-direction: column; align-items: stretch; width: 95%; max-width: 1300px; margin: 0 auto 15px auto; gap: 15px; text-align: left; }
         .panel-col { background: #2B2B43; border: 1px solid #434651; border-radius: 6px; padding: 12px 15px; box-sizing: border-box; }
         .panel-col h3 { margin: 0 0 8px 0; color: #d1d4dc; font-size: 1em; display: flex; justify-content: space-between; align-items: center; }
         .hint { color: #a3a6af; font-size: 0.8em; margin-bottom: 8px; line-height: 1.4; }
@@ -178,9 +179,9 @@ HTML_CONTENT = r"""
             <h3>Create condition</h3>
             <div class="hint">
                 A condition is a list of rules; all rules must be true (AND). Nothing is saved until you press Save.<br>
-                The number in [ ] picks which one: <b>0 = latest, 1 = the one before, 2 = two before...</b>
-                For Close/Open/High/Low/SMA/Quick it counts candles back. For Local Low/High it counts swing points back.
-                SMA( ) is the number of candles averaged.
+                The number in [ ] picks which one: <b>0 = latest, 1 = the one before, 2 = two before...</b><br>
+                Avg Local High/Low calculates the average over a (period) of swings, starting from an offset [n].<br>
+                Multiply values instantly using the <b>× [Multiplier]</b> box (e.g. type 0.7 to check for 70%).
             </div>
             <input type="text" id="cond-name" placeholder="Condition name (this will be the file name)" maxlength="60">
             <div id="rules-box"></div>
@@ -255,7 +256,7 @@ HTML_CONTENT = r"""
         let isResettingZoom = false;
         let needsReset = false;   
         let resetTimer = null;
-        let pauseAutoRefresh = false; // Prevents background fetch from wiping out download prompt/state
+        let pauseAutoRefresh = false; 
 
         const USE_PIVOT_LAYER_FOR_CONDITIONS = true;
         let globalMinPrice = 0;
@@ -264,7 +265,6 @@ HTML_CONTENT = r"""
 
         tickerInput.value = currentTrackingAsset;
 
-        // Initialize DD/MM/YY Calendars using Flatpickr
         flatpickr("#period-val-day", { dateFormat: "d/m/y", defaultDate: "today", onChange: switchAsset });
         flatpickr("#period-val-week", { dateFormat: "d/m/y", defaultDate: "today", onChange: switchAsset });
         flatpickr("#period-val-month", { dateFormat: "m/y", defaultDate: "today", onChange: switchAsset });
@@ -296,7 +296,6 @@ HTML_CONTENT = r"""
                 rightPriceScale: { autoScale: false, },
                 timeScale: { timeVisible: true, secondsVisible: false, },
                 handleScroll: { mouseWheel: false, pressedMouseMove: true, horzTouchDrag: true, vertTouchDrag: true },
-                // Disable time axis dragging here:
                 handleScale: { 
                     axisPressedMouseMove: { price: false, time: false }, 
                     axisDoubleClickReset: { price: false, time: false }, 
@@ -549,10 +548,11 @@ HTML_CONTENT = r"""
             if (isSimulating && lastFetchedData.length > 0) runSimulation(lastFetchedData);
         });
 
-        // CONDITION BUILDER
+        // --- UPDATED: Added new aggregate types ---
         const OPERAND_TYPES = [
             ['close', 'Close'], ['open', 'Open'], ['high', 'High'], ['low', 'Low'],
             ['sma', 'SMA'], ['lowPivot', 'Local Low'], ['highPivot', 'Local High'],
+            ['avgLowPivot', 'Avg Local Low'], ['avgHighPivot', 'Avg Local High'],
             ['quickLow', 'Quick Low (1/0)'], ['quickHigh', 'Quick High (1/0)']
         ];
         const OPERATORS = ['>', '<', '>=', '<=', '==', '!='];
@@ -569,21 +569,47 @@ HTML_CONTENT = r"""
         let savedConditions = [];
         let activeNames = new Set();
 
-        function newRule() { return { left: { type: 'close', n: 0 }, op: '>', right: { type: 'sma', period: 20, n: 0 } }; }
+        function newRule() { 
+            return { 
+                left: { type: 'close', n: 0, mult: 1.0 }, 
+                op: '>', 
+                right: { type: 'sma', period: 20, n: 0, mult: 1.0 } 
+            }; 
+        }
         function cloneRules(rules) { return JSON.parse(JSON.stringify(rules)); }
+        
         function operandText(o) {
             if (o.type === 'num') return String(o.value);
-            if (o.type === 'sma') return 'SMA(' + o.period + ')[' + o.n + ']';
-            return TYPE_LABELS[o.type] + '[' + o.n + ']';
+            
+            let base = '';
+            if (o.type === 'sma' || o.type === 'avgLowPivot' || o.type === 'avgHighPivot') {
+                base = TYPE_LABELS[o.type] + '(' + o.period + ')[' + o.n + ']';
+            } else {
+                base = TYPE_LABELS[o.type] + '[' + o.n + ']';
+            }
+            
+            if (o.mult !== undefined && o.mult !== 1) {
+                base += ' × ' + o.mult;
+            }
+            return base;
         }
+        
         function describeCondition(c) { return c.clauses.map(cl => operandText(cl.left) + ' ' + cl.op + ' ' + operandText(cl.right)).join('  AND  '); }
         function setMsg(el, text, ok) { el.innerText = text; el.className = 'msg ' + (ok ? 'ok' : 'err'); }
+        
         function setOperandType(o, t) {
             Object.keys(o).forEach(k => delete o[k]);
             o.type = t;
-            if (t === 'num') o.value = 0;
-            else { o.n = 0; if (t === 'sma') o.period = 20; }
+            if (t === 'num') {
+                o.value = 0;
+            } else { 
+                o.n = 0; 
+                o.mult = 1.0;
+                if (t === 'sma') o.period = 20; 
+                else if (t === 'avgLowPivot' || t === 'avgHighPivot') o.period = 4;
+            }
         }
+        
         function makeSelect(pairs, value, onChange) {
             const sel = document.createElement('select');
             pairs.forEach(p => {
@@ -620,15 +646,23 @@ HTML_CONTENT = r"""
             if (o.type === 'num') {
                 wrap.appendChild(makeInput(o.value, false, v => { o.value = v; }));
             } else {
-                if (o.type === 'sma') {
+                if (o.type === 'sma' || o.type === 'avgLowPivot' || o.type === 'avgHighPivot') {
                     const p = makeInput(o.period, true, v => { o.period = v; });
-                    p.title = 'SMA period: how many candles are averaged';
+                    p.title = 'Period: how many points to average';
                     wrap.appendChild(bracket('(')); wrap.appendChild(p); wrap.appendChild(bracket(')'));
                 }
                 const idx = makeInput(o.n, true, v => { o.n = v; });
-                idx.title = (o.type === 'lowPivot' || o.type === 'highPivot')
+                idx.title = o.type.includes('Pivot')
                     ? '0 = latest swing point, 1 = the one before...' : '0 = current candle, 1 = one candle ago...';
                 wrap.appendChild(bracket('[')); wrap.appendChild(idx); wrap.appendChild(bracket(']'));
+                
+                // MULTIPLIER (For easily doing "70% of X" using 0.7)
+                wrap.appendChild(bracket(' ×'));
+                const multVal = typeof o.mult === 'number' ? o.mult : 1.0;
+                const mInput = makeInput(multVal, false, v => { o.mult = v; });
+                mInput.title = 'Multiplier (e.g., 0.7 for 70%)';
+                mInput.style.width = '55px';
+                wrap.appendChild(mInput);
             }
             return wrap;
         }
@@ -661,7 +695,8 @@ HTML_CONTENT = r"""
                         if (typeof o.value !== 'number' || isNaN(o.value)) return 'One of the rules has an empty number.';
                     } else {
                         if (!Number.isInteger(o.n) || o.n < 0) return 'Candle / index values must be whole numbers, 0 or higher.';
-                        if (o.type === 'sma' && (!Number.isInteger(o.period) || o.period < 1)) return 'SMA period must be a whole number, 1 or higher.';
+                        if ((o.type === 'sma' || o.type === 'avgLowPivot' || o.type === 'avgHighPivot') && (!Number.isInteger(o.period) || o.period < 1)) return 'Period must be a whole number, 1 or higher.';
+                        if (o.mult !== undefined && (typeof o.mult !== 'number' || isNaN(o.mult))) return 'Multiplier must be a valid number.';
                     }
                 }
             }
@@ -847,20 +882,41 @@ HTML_CONTENT = r"""
                 return undefined;
             };
 
+            // NEW: Get the average of 'period' amount of consecutive pivots
+            const getAvgPivot = (wantLow, period, offset) => {
+                if (period <= 0) return undefined;
+                let sum = 0;
+                for (let idx = 0; idx < period; idx++) {
+                    const p = getPivot(wantLow, offset + idx);
+                    if (p === undefined) return undefined; // Make sure we actually have N pivots available to calculate
+                    sum += p;
+                }
+                return sum / period;
+            };
+
             const valueOf = (o, i) => {
+                let val;
                 switch (o.type) {
-                    case 'num': return Number(o.value);
-                    case 'open': case 'high': case 'low': case 'close': { const j = i - o.n; return j < 0 ? undefined : data[j][o.type]; }
+                    case 'num': val = Number(o.value); break;
+                    case 'open': case 'high': case 'low': case 'close': { const j = i - o.n; val = j < 0 ? undefined : data[j][o.type]; break;}
                     case 'sma': {
                         const j = i - o.n, p = Math.max(1, o.period | 0);
-                        if (j < 0 || j + 1 < p) return undefined;
-                        return (prefix[j + 1] - prefix[j + 1 - p]) / p;
+                        if (j < 0 || j + 1 < p) { val = undefined; break; }
+                        val = (prefix[j + 1] - prefix[j + 1 - p]) / p;
+                        break;
                     }
-                    case 'lowPivot': return getPivot(true, o.n); case 'highPivot': return getPivot(false, o.n);
-                    case 'quickLow': { const j = i - o.n; return j < 0 ? undefined : qlArr[j]; }
-                    case 'quickHigh': { const j = i - o.n; return j < 0 ? undefined : qhArr[j]; }
+                    case 'lowPivot': val = getPivot(true, o.n); break;
+                    case 'highPivot': val = getPivot(false, o.n); break;
+                    case 'avgLowPivot': val = getAvgPivot(true, o.period, o.n); break;
+                    case 'avgHighPivot': val = getAvgPivot(false, o.period, o.n); break;
+                    case 'quickLow': { const j = i - o.n; val = j < 0 ? undefined : qlArr[j]; break;}
+                    case 'quickHigh': { const j = i - o.n; val = j < 0 ? undefined : qhArr[j]; break;}
                 }
-                return undefined;
+                // Instantly apply multiplier logic
+                if (val !== undefined && o.mult !== undefined && o.mult !== 1) {
+                    val *= o.mult;
+                }
+                return val;
             };
 
             const evalClause = (cl, i) => {
@@ -1079,9 +1135,8 @@ HTML_CONTENT = r"""
 
                 if (key !== keyNow()) return;
                 
-                // INLINE DOWNLOAD BUTTON TRIGGER
                 if (result.needs_download) {
-                    pauseAutoRefresh = true; // Prevents background fetch from wiping out download prompt
+                    pauseAutoRefresh = true; 
                     
                     if (!document.getElementById('inline-dl-btn')) {
                         errorLog.innerHTML = `
@@ -1105,11 +1160,11 @@ HTML_CONTENT = r"""
                                 
                                 if (dlResult.success) {
                                     errorLog.innerHTML = `<span style="color: #26a69a;">Download complete! Processing chart...</span>`;
-                                    pauseAutoRefresh = false; // Allow fetch to resume
+                                    pauseAutoRefresh = false; 
                                     fetchChartData(forceZoomReset);
                                 } else {
                                     errorLog.innerHTML = `<span style="color: #ef5350;">Download Failed: ${dlResult.error}</span>`;
-                                    pauseAutoRefresh = true; // Keep paused so error persists
+                                    pauseAutoRefresh = true; 
                                 }
                             } catch (err) {
                                 errorLog.innerHTML = `<span style="color: #ef5350;">Network Error during download.</span>`;
@@ -1122,13 +1177,12 @@ HTML_CONTENT = r"""
                 }
 
                 if (result.success === false) {
-                    pauseAutoRefresh = true; // Prevent loop from spamming errors
+                    pauseAutoRefresh = true; 
                     errorLog.innerHTML = `<span style="color:#ff5252">API Error: ${result.error}</span>`;
                     candlestickSeries.setData([]);
                     return;
                 }
                 
-                // Clear errors on success and unpause
                 errorLog.innerHTML = "";
                 pauseAutoRefresh = false;
 
@@ -1188,6 +1242,7 @@ def clean_name(name):
 def is_int(x): return isinstance(x, int) and not isinstance(x, bool)
 def is_num(x): return isinstance(x, (int, float)) and not isinstance(x, bool)
 
+# --- UPDATED: added 'mult' and 'avg' period validations ---
 def valid_operand(o, allow_num):
     if not isinstance(o, dict): return False
     t = o.get('type')
@@ -1195,9 +1250,13 @@ def valid_operand(o, allow_num):
     if t not in VALUE_TYPES: return False
     n = o.get('n')
     if not is_int(n) or n < 0 or n > 100000: return False
-    if t == 'sma':
+    
+    if t in ('sma', 'avgLowPivot', 'avgHighPivot'):
         p = o.get('period')
         if not is_int(p) or p < 1 or p > 100000: return False
+        
+    if 'mult' in o and not is_num(o.get('mult')): return False
+
     return True
 
 def validate_clauses(clauses):
@@ -1223,12 +1282,17 @@ def migrate_clause(c):
     if not isinstance(c, dict) or isinstance(c.get('left'), dict): return c 
     left = migrate_operand(str(c.get('left')))
     if left is None: return None
+    
     if c.get('rightType') == 'num':
         right = {"type": "num", "value": c.get('right')}
     else:
-        if c.get('mult', 1) != 1: return None  
         right = migrate_operand(str(c.get('right')))
         if right is None: return None
+        # --- UPDATED: Preserve old multipliers when loading if they exist ---
+        mult_val = c.get('mult')
+        if mult_val is not None:
+            right['mult'] = mult_val
+            
     return {"left": left, "op": c.get('op'), "right": right}
 
 def normalize_clauses(clauses):
@@ -1294,7 +1358,7 @@ def parse_ddmmyy(period_type, period_val):
         end_date = start_date + datetime.timedelta(days=1)
     elif period_type == 'week' and period_val:
         base_date = datetime.datetime.strptime(period_val, '%d/%m/%y').replace(tzinfo=datetime.timezone.utc)
-        start_date = base_date - datetime.timedelta(days=base_date.weekday()) # Set to Monday
+        start_date = base_date - datetime.timedelta(days=base_date.weekday()) 
         end_date = start_date + datetime.timedelta(days=7)
     elif period_type == 'month' and period_val:
         start_date = datetime.datetime.strptime(period_val, '%m/%y').replace(tzinfo=datetime.timezone.utc)
@@ -1306,7 +1370,6 @@ def parse_ddmmyy(period_type, period_val):
         end_date = datetime.datetime(year + 1, 1, 1, tzinfo=datetime.timezone.utc)
         
     return pd.to_datetime(start_date, utc=True) if start_date else None, pd.to_datetime(end_date, utc=True) if end_date else None
-
 
 @app.route("/api/download_data")
 def download_data():
@@ -1324,7 +1387,6 @@ def download_data():
         all_data = []
 
         if is_crypto:
-            # BINANCE CRYPTO DOWNLOADER (Free)
             symbol = ticker.replace('-USD', 'USDT')
             url = "https://api.binance.com/api/v3/klines"
             
@@ -1354,7 +1416,6 @@ def download_data():
                 return jsonify({"success": False, "error": "No historical records were found on Binance for this period."})
                 
         else:
-            # POLYGON.IO STOCK DOWNLOADER
             if not polygon_key:
                 return jsonify({"success": False, "error": "Polygon API Key is required to download stock data. Please enter it above the chart."})
                 
@@ -1396,7 +1457,6 @@ def download_data():
     except Exception as e:
         return jsonify({"success": False, "error": str(e)})
 
-
 @app.route("/api/ohlc")
 def get_ohlc():
     ticker = request.args.get('ticker', 'BTC-USD')
@@ -1419,7 +1479,6 @@ def get_ohlc():
     try:
         df = pd.DataFrame()
         
-        # --- A. Check for Auto-Downloaded Local Data ---
         if os.path.exists(SAVED_DATA_DIR):
             files = glob.glob(os.path.join(SAVED_DATA_DIR, f"{ticker}_*.csv"))
             if files:
@@ -1442,7 +1501,6 @@ def get_ohlc():
                         if not filtered.empty:
                             df = filtered 
                             
-        # --- B. Fetch from Yahoo Finance (if no local data covered the period) ---
         if df.empty:
             now = pd.Timestamp.utcnow()
             days_ago = (now - start_date).total_seconds() / 86400 if start_date else float('inf')
@@ -1459,7 +1517,6 @@ def get_ohlc():
             elif candle_unit == 'h': base_interval = '1h'
             else: base_interval = '1d'
 
-            # Trigger Download Inline Button if Yahoo Blocked It
             if base_interval == '1m' and days_ago > 7 and period_type != 'all':
                 return jsonify({"success": False, "needs_download": True, "error": "Yahoo Finance limits 1-minute data to the last 7 days."})
             elif base_interval in ['2m','5m','15m','30m','90m'] and days_ago > 60 and period_type != 'all':
@@ -1486,7 +1543,6 @@ def get_ohlc():
             if df.index.tz is None: df.index = df.index.tz_localize('UTC')
             else: df.index = df.index.tz_convert('UTC')
 
-        # --- C. Universal Mathematical Resampling ---
         if df.empty: return jsonify({"success": False, "error": "Data was fetched but contained only NaNs."})
             
         df['High'] = df[['Open', 'High', 'Low', 'Close']].max(axis=1)
@@ -1501,7 +1557,6 @@ def get_ohlc():
 
         if freq:
             skip_resample = False
-            # Prevent useless resampling
             try:
                 if not df.empty and c_num == 1 and candle_unit == 'm' and (df.index[1] - df.index[0]).total_seconds() == 60: skip_resample = True
             except: pass

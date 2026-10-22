@@ -1,0 +1,61 @@
+{
+  "name": "Over 80 percent of the average",
+  "clauses": [
+    {
+      "left": {
+        "mult": 1,
+        "n": 0,
+        "type": "highPivot"
+      },
+      "op": ">=",
+      "right": {
+        "mult": 0.8,
+        "n": 0,
+        "period": 4,
+        "type": "avgHighPivot"
+      }
+    },
+    {
+      "left": {
+        "mult": 1,
+        "n": 1,
+        "type": "highPivot"
+      },
+      "op": ">",
+      "right": {
+        "mult": 0.8,
+        "n": 0,
+        "period": 4,
+        "type": "avgHighPivot"
+      }
+    },
+    {
+      "left": {
+        "mult": 1,
+        "n": 2,
+        "type": "highPivot"
+      },
+      "op": ">",
+      "right": {
+        "mult": 0.8,
+        "n": 0,
+        "period": 4,
+        "type": "avgHighPivot"
+      }
+    },
+    {
+      "left": {
+        "mult": 1,
+        "n": 3,
+        "type": "highPivot"
+      },
+      "op": ">",
+      "right": {
+        "mult": 0.8,
+        "n": 0,
+        "period": 4,
+        "type": "avgHighPivot"
+      }
+    }
+  ]
+}
