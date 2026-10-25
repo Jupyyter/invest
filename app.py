@@ -22,8 +22,8 @@ for directory in [COND_DIR, SAVED_DATA_DIR]:
     if not os.path.exists(directory):
         os.makedirs(directory)
 
-# --- ADDED: avgLowPivot and avgHighPivot to allowed types ---
-VALUE_TYPES = {"open", "high", "low", "close", "sma", "lowPivot", "highPivot", "avgLowPivot", "avgHighPivot", "quickLow", "quickHigh"}
+# Updated allowed types to include 'avg'
+VALUE_TYPES = {"open", "high", "low", "close", "lowPivot", "highPivot", "quickLow", "quickHigh", "avg"}
 ALLOWED_OPS = {">", "<", ">=", "<=", "==", "!="}
 
 HTML_CONTENT = r"""
@@ -171,6 +171,7 @@ HTML_CONTENT = r"""
             <span style="color: #26a69a; font-weight: bold;">$</span>
             <input type="number" id="invest-amount" value="100" min="1">
             <button id="sim-btn">Simulate Strategy</button>
+            <button id="val-btn" style="padding: 8px 15px; font-size: 14px; border-radius: 4px; background: #9c27b0; color: white; border: none; cursor: pointer; font-weight: bold; transition: 0.2s;">Show Extremes (Val)</button>
         </div>
     </div>
 
@@ -179,9 +180,8 @@ HTML_CONTENT = r"""
             <h3>Create condition</h3>
             <div class="hint">
                 A condition is a list of rules; all rules must be true (AND). Nothing is saved until you press Save.<br>
-                The number in [ ] picks which one: <b>0 = latest, 1 = the one before, 2 = two before...</b><br>
-                Avg Local High/Low calculates the average over a (period) of swings, starting from an offset [n].<br>
-                Multiply values instantly using the <b>× [Multiplier]</b> box (e.g. type 0.7 to check for 70%).
+                Multiply values instantly using the <b>× [Multiplier]</b> box (e.g. type 0.7 to check for 70%).<br>
+                <em>Note: "Avg" always averages from the present moment (no offset).</em>
             </div>
             <input type="text" id="cond-name" placeholder="Condition name (this will be the file name)" maxlength="60">
             <div id="rules-box"></div>
@@ -235,6 +235,7 @@ HTML_CONTENT = r"""
         const simSubtitle = document.getElementById('sim-subtitle');
         const investInput = document.getElementById('invest-amount');
         const recenterBtn = document.getElementById('recenter-btn');
+        const valBtn = document.getElementById('val-btn');
         const polygonKeyInput = document.getElementById('polygon-key');
         
         // Load API Key from local browser memory
@@ -252,6 +253,7 @@ HTML_CONTENT = r"""
         let searchTimeout = null;
         
         let isSimulating = false;
+        let showExtremesValidation = false;
         let lastFetchedData = []; 
         let isResettingZoom = false;
         let needsReset = false;   
@@ -506,20 +508,24 @@ HTML_CONTENT = r"""
 
         recenterBtn.addEventListener('click', resetCamera);
 
-        function resetSimulation() {
+        function resetSimulation(keepValidation = false) {
             isSimulating = false;
             simBtn.innerText = "Simulate Strategy";
             simBtn.classList.remove("active");
             simStatsWrapper.style.display = "none";
             
-            setMarkersSafe([]);
-            if (zigzagSeries) zigzagSeries.setData([]);
+            if (showExtremesValidation && keepValidation && lastFetchedData.length > 0) {
+                runSimulation(lastFetchedData);
+            } else {
+                setMarkersSafe([]);
+                if (zigzagSeries) zigzagSeries.setData([]);
+            }
         }
 
         function switchAsset() {
             pauseAutoRefresh = false;
             errorLog.innerHTML = "";
-            resetSimulation();
+            resetSimulation(false);
             if (candlestickSeries) candlestickSeries.setData([]);
             lastFetchedData = [];
             needsReset = true;
@@ -534,7 +540,7 @@ HTML_CONTENT = r"""
 
         simBtn.addEventListener('click', () => {
             if (isSimulating) {
-                resetSimulation();
+                resetSimulation(true);
             } else {
                 isSimulating = true;
                 simBtn.innerText = "Stop Sim";
@@ -543,16 +549,37 @@ HTML_CONTENT = r"""
                 runSimulation(lastFetchedData);
             }
         });
+        
+        valBtn.addEventListener('click', () => {
+            showExtremesValidation = !showExtremesValidation;
+            if (showExtremesValidation) {
+                valBtn.style.background = '#e1bee7';
+                valBtn.style.color = '#4a148c';
+                valBtn.innerText = 'Hide Extremes';
+            } else {
+                valBtn.style.background = '#9c27b0';
+                valBtn.style.color = 'white';
+                valBtn.innerText = 'Show Extremes (Val)';
+            }
+            
+            if (lastFetchedData.length > 0) {
+                if (isSimulating || showExtremesValidation) {
+                    runSimulation(lastFetchedData);
+                } else {
+                    setMarkersSafe([]);
+                    if (zigzagSeries) zigzagSeries.setData([]);
+                }
+            }
+        });
 
         investInput.addEventListener('input', () => {
             if (isSimulating && lastFetchedData.length > 0) runSimulation(lastFetchedData);
         });
 
-        // --- UPDATED: Added new aggregate types ---
         const OPERAND_TYPES = [
             ['close', 'Close'], ['open', 'Open'], ['high', 'High'], ['low', 'Low'],
-            ['sma', 'SMA'], ['lowPivot', 'Local Low'], ['highPivot', 'Local High'],
-            ['avgLowPivot', 'Avg Local Low'], ['avgHighPivot', 'Avg Local High'],
+            ['lowPivot', 'Local Low'], ['highPivot', 'Local High'],
+            ['avg', 'Avg'],
             ['quickLow', 'Quick Low (1/0)'], ['quickHigh', 'Quick High (1/0)']
         ];
         const OPERATORS = ['>', '<', '>=', '<=', '==', '!='];
@@ -573,7 +600,7 @@ HTML_CONTENT = r"""
             return { 
                 left: { type: 'close', n: 0, mult: 1.0 }, 
                 op: '>', 
-                right: { type: 'sma', period: 20, n: 0, mult: 1.0 } 
+                right: { type: 'avg', avgType: 'close', period: 20, n: 0, mult: 1.0 } 
             }; 
         }
         function cloneRules(rules) { return JSON.parse(JSON.stringify(rules)); }
@@ -582,8 +609,9 @@ HTML_CONTENT = r"""
             if (o.type === 'num') return String(o.value);
             
             let base = '';
-            if (o.type === 'sma' || o.type === 'avgLowPivot' || o.type === 'avgHighPivot') {
-                base = TYPE_LABELS[o.type] + '(' + o.period + ')[' + o.n + ']';
+            if (o.type === 'avg') {
+                // Avg has no index representation since it's forced to present (0)
+                base = 'Avg ' + (TYPE_LABELS[o.avgType] || o.avgType) + '(' + o.period + ')';
             } else {
                 base = TYPE_LABELS[o.type] + '[' + o.n + ']';
             }
@@ -605,8 +633,10 @@ HTML_CONTENT = r"""
             } else { 
                 o.n = 0; 
                 o.mult = 1.0;
-                if (t === 'sma') o.period = 20; 
-                else if (t === 'avgLowPivot' || t === 'avgHighPivot') o.period = 4;
+                if (t === 'avg') {
+                    o.period = 4;
+                    o.avgType = 'close';
+                }
             }
         }
         
@@ -646,21 +676,30 @@ HTML_CONTENT = r"""
             if (o.type === 'num') {
                 wrap.appendChild(makeInput(o.value, false, v => { o.value = v; }));
             } else {
-                if (o.type === 'sma' || o.type === 'avgLowPivot' || o.type === 'avgHighPivot') {
+                if (o.type === 'avg') {
+                    const avgSourcePairs = [
+                        ['close', 'Close'], ['open', 'Open'], ['high', 'High'], ['low', 'Low'],
+                        ['lowPivot', 'Local Low'], ['highPivot', 'Local High'],
+                        ['quickLow', 'Quick Low'], ['quickHigh', 'Quick High']
+                    ];
+                    if (!o.avgType) o.avgType = 'close';
+                    wrap.appendChild(makeSelect(avgSourcePairs, o.avgType, v => { o.avgType = v; rerender(); }));
+                    
                     const p = makeInput(o.period, true, v => { o.period = v; });
-                    p.title = 'Period: how many points to average';
                     wrap.appendChild(bracket('(')); wrap.appendChild(p); wrap.appendChild(bracket(')'));
                 }
-                const idx = makeInput(o.n, true, v => { o.n = v; });
-                idx.title = o.type.includes('Pivot')
-                    ? '0 = latest swing point, 1 = the one before...' : '0 = current candle, 1 = one candle ago...';
-                wrap.appendChild(bracket('[')); wrap.appendChild(idx); wrap.appendChild(bracket(']'));
                 
-                // MULTIPLIER (For easily doing "70% of X" using 0.7)
+                // ONLY SHOW THE OFFSET / INDEX BOX IF NOT "AVG"
+                if (o.type !== 'avg') {
+                    const idx = makeInput(o.n, true, v => { o.n = v; });
+                    wrap.appendChild(bracket('[')); wrap.appendChild(idx); wrap.appendChild(bracket(']'));
+                } else {
+                    o.n = 0; // Force n to 0 for averages
+                }
+                
                 wrap.appendChild(bracket(' ×'));
                 const multVal = typeof o.mult === 'number' ? o.mult : 1.0;
                 const mInput = makeInput(multVal, false, v => { o.mult = v; });
-                mInput.title = 'Multiplier (e.g., 0.7 for 70%)';
                 mInput.style.width = '55px';
                 wrap.appendChild(mInput);
             }
@@ -694,8 +733,8 @@ HTML_CONTENT = r"""
                     if (o.type === 'num') {
                         if (typeof o.value !== 'number' || isNaN(o.value)) return 'One of the rules has an empty number.';
                     } else {
-                        if (!Number.isInteger(o.n) || o.n < 0) return 'Candle / index values must be whole numbers, 0 or higher.';
-                        if ((o.type === 'sma' || o.type === 'avgLowPivot' || o.type === 'avgHighPivot') && (!Number.isInteger(o.period) || o.period < 1)) return 'Period must be a whole number, 1 or higher.';
+                        if (!Number.isInteger(o.n) || o.n < 0) return 'Index values must be whole numbers, 0 or higher.';
+                        if (o.type === 'avg' && (!Number.isInteger(o.period) || o.period < 1)) return 'Period must be a whole number, 1 or higher.';
                         if (o.mult !== undefined && (typeof o.mult !== 'number' || isNaN(o.mult))) return 'Multiplier must be a valid number.';
                     }
                 }
@@ -849,13 +888,16 @@ HTML_CONTENT = r"""
         }
 
         function runSimulation(data) {
-            if (!isSimulating) return;
+            if (!isSimulating && !showExtremesValidation) return;
+            
             const activeConds = getActiveConditions();
-            if (activeConds.length === 0) {
-                simSubtitle.innerText = 'No condition selected: open "Conditions" and check at least one saved condition to enable BUYs.';
-            } else {
-                simSubtitle.innerText = 'BUY when ALL of these are true: ' + activeConds.map(c => c.name).join(' + ') +
-                    '. SELL on structural Quick High, or at TP (2R) / SL (below latest Local Low).';
+            if (isSimulating) {
+                if (activeConds.length === 0) {
+                    simSubtitle.innerText = 'No condition selected: open "Conditions" and check at least one saved condition to enable BUYs.';
+                } else {
+                    simSubtitle.innerText = 'BUY when ALL of these are true: ' + activeConds.map(c => c.name).join(' + ') +
+                        '. SELL on structural Quick High, or at TP (2R) / SL (below latest Local Low).';
+                }
             }
             
             let totalTrades = 0, winningTrades = 0, totalProfit = 0;
@@ -864,9 +906,6 @@ HTML_CONTENT = r"""
             
             const investAmount = parseFloat(investInput.value) || 100;
             let inPosition = false, entryPrice = 0, stopLoss = 0, takeProfit = 0, unitsBought = 0;
-
-            const prefix = new Array(data.length + 1).fill(0);
-            for (let i = 0; i < data.length; i++) prefix[i + 1] = prefix[i] + data[i].close;
             const qlArr = new Array(data.length).fill(0), qhArr = new Array(data.length).fill(0);
 
             const getPivot = (wantLow, k) => {
@@ -882,37 +921,37 @@ HTML_CONTENT = r"""
                 return undefined;
             };
 
-            // NEW: Get the average of 'period' amount of consecutive pivots
-            const getAvgPivot = (wantLow, period, offset) => {
-                if (period <= 0) return undefined;
-                let sum = 0;
-                for (let idx = 0; idx < period; idx++) {
-                    const p = getPivot(wantLow, offset + idx);
-                    if (p === undefined) return undefined; // Make sure we actually have N pivots available to calculate
-                    sum += p;
-                }
-                return sum / period;
-            };
-
             const valueOf = (o, i) => {
-                let val;
-                switch (o.type) {
-                    case 'num': val = Number(o.value); break;
-                    case 'open': case 'high': case 'low': case 'close': { const j = i - o.n; val = j < 0 ? undefined : data[j][o.type]; break;}
-                    case 'sma': {
-                        const j = i - o.n, p = Math.max(1, o.period | 0);
-                        if (j < 0 || j + 1 < p) { val = undefined; break; }
-                        val = (prefix[j + 1] - prefix[j + 1 - p]) / p;
-                        break;
+                const getBaseValue = (type, idxOffset) => {
+                    const j = i - idxOffset;
+                    switch (type) {
+                        case 'open': case 'high': case 'low': case 'close': 
+                            return j < 0 ? undefined : data[j][type];
+                        case 'lowPivot': return getPivot(true, idxOffset);
+                        case 'highPivot': return getPivot(false, idxOffset);
+                        case 'quickLow': return j < 0 ? undefined : qlArr[j];
+                        case 'quickHigh': return j < 0 ? undefined : qhArr[j];
+                        default: return undefined;
                     }
-                    case 'lowPivot': val = getPivot(true, o.n); break;
-                    case 'highPivot': val = getPivot(false, o.n); break;
-                    case 'avgLowPivot': val = getAvgPivot(true, o.period, o.n); break;
-                    case 'avgHighPivot': val = getAvgPivot(false, o.period, o.n); break;
-                    case 'quickLow': { const j = i - o.n; val = j < 0 ? undefined : qlArr[j]; break;}
-                    case 'quickHigh': { const j = i - o.n; val = j < 0 ? undefined : qhArr[j]; break;}
+                };
+
+                let val;
+                if (o.type === 'num') {
+                    val = Number(o.value);
+                } else if (o.type === 'avg') {
+                    const p = Math.max(1, o.period | 0);
+                    let sum = 0;
+                    for (let k = 0; k < p; k++) {
+                        // FOR AVG, Always start calculating from 0 (present)
+                        const v = getBaseValue(o.avgType, k); 
+                        if (v === undefined) { sum = undefined; break; }
+                        sum += v;
+                    }
+                    if (sum !== undefined) val = sum / p;
+                } else {
+                    val = getBaseValue(o.type, o.n);
                 }
-                // Instantly apply multiplier logic
+
                 if (val !== undefined && o.mult !== undefined && o.mult !== 1) {
                     val *= o.mult;
                 }
@@ -1009,55 +1048,84 @@ HTML_CONTENT = r"""
                     }
                 }
                 
-                if (inPosition) {
-                    let sellPrice = 0, sellReason = "";
-                    if (t0.low <= stopLoss) { sellPrice = stopLoss; sellReason = "SL"; }
-                    else if (t0.high >= takeProfit) { sellPrice = takeProfit; sellReason = "TP"; }
-                    else if (isQuickHigh) { sellPrice = t0.close; sellReason = "Struct"; }
-                    
-                    if (sellPrice > 0) {
-                        const profit = (unitsBought * sellPrice) - investAmount;
-                        totalTrades++; totalProfit += profit;
-                        if (profit > 0) winningTrades++;
+                if (isSimulating) {
+                    if (inPosition) {
+                        let sellPrice = 0, sellReason = "";
+                        if (t0.low <= stopLoss) { sellPrice = stopLoss; sellReason = "SL"; }
+                        else if (t0.high >= takeProfit) { sellPrice = takeProfit; sellReason = "TP"; }
+                        else if (isQuickHigh) { sellPrice = t0.close; sellReason = "Struct"; }
                         
-                        const markerColor = profit >= 0 ? '#26a69a' : '#ef5350';
-                        markers.push({ time: t0.time, position: 'aboveBar', color: markerColor, shape: 'arrowDown', text: `SELL ${sellReason} (${profit >= 0 ? '+' : ''}$${profit.toFixed(2)})` });
-                        inPosition = false;
-                    }
-                } 
-                else if (activeConds.length > 0 && activeConds.every(c => c.clauses.every(cl => evalClause(cl, i)))) {
-                    entryPrice = t0.close; unitsBought = investAmount / entryPrice;
-                    
-                    const latestLow = getPivot(true, 0);
-                    let structuralLow;
-                    if (isQuickLow) structuralLow = qlA ? t1.low : t2.low;
-                    else if (latestLow !== undefined && latestLow < entryPrice) structuralLow = latestLow;
-                    else structuralLow = t0.low;
+                        if (sellPrice > 0) {
+                            const profit = (unitsBought * sellPrice) - investAmount;
+                            totalTrades++; totalProfit += profit;
+                            if (profit > 0) winningTrades++;
+                            
+                            const markerColor = profit >= 0 ? '#26a69a' : '#ef5350';
+                            markers.push({ time: t0.time, position: 'aboveBar', color: markerColor, shape: 'arrowDown', text: `SELL ${sellReason} (${profit >= 0 ? '+' : ''}$${profit.toFixed(2)})` });
+                            inPosition = false;
+                        }
+                    } 
+                    else if (activeConds.length > 0 && activeConds.every(c => c.clauses.every(cl => evalClause(cl, i)))) {
+                        entryPrice = t0.close; unitsBought = investAmount / entryPrice;
+                        
+                        const latestLow = getPivot(true, 0);
+                        let structuralLow;
+                        if (isQuickLow) structuralLow = qlA ? t1.low : t2.low;
+                        else if (latestLow !== undefined && latestLow < entryPrice) structuralLow = latestLow;
+                        else structuralLow = t0.low;
 
-                    let risk = entryPrice - structuralLow;
-                    if (risk <= 0) risk = entryPrice * 0.005; 
-                    
-                    stopLoss = structuralLow * 0.998; 
-                    takeProfit = entryPrice + (risk * 2.0); 
-                    
-                    markers.push({ time: t0.time, position: 'belowBar', color: '#2962FF', shape: 'arrowUp', text: 'BUY' });
-                    inPosition = true;
+                        let risk = entryPrice - structuralLow;
+                        if (risk <= 0) risk = entryPrice * 0.005; 
+                        
+                        stopLoss = structuralLow * 0.998; 
+                        takeProfit = entryPrice + (risk * 2.0); 
+                        
+                        markers.push({ time: t0.time, position: 'belowBar', color: '#2962FF', shape: 'arrowUp', text: 'BUY' });
+                        inPosition = true;
+                    }
                 }
             }
+
+            if (showExtremesValidation) {
+                for (let j = 0; j < arrExtreme.length; j++) {
+                    let ext = arrExtreme[j];
+                    let isLocal = pivotArr.includes(j);
+                    
+                    let color = ext.isLow ? '#2196F3' : '#FF9800'; 
+                    let text = ext.isLow ? 'QL' : 'QH';
+                    if (isLocal) {
+                        color = '#FFD600'; 
+                        text = ext.isLow ? 'Local Low' : 'Local High';
+                    }
+
+                    markers.push({
+                        time: ext.time,
+                        position: ext.isLow ? 'belowBar' : 'aboveBar',
+                        color: color,
+                        shape: ext.isLow ? 'arrowUp' : 'arrowDown',
+                        text: text
+                    });
+                }
+            }
+
+            // Ensure markers are sorted by time, otherwise the chart plugin crashes
+            markers.sort((a, b) => a.time - b.time);
 
             const pivots = pivotArr.map(pi => arrExtreme[pi]);
             const alignedZigzag = buildAlignedZigzag(data, pivots);
             
             applyOverlays(alignedZigzag, markers);
 
-            const winRate = totalTrades > 0 ? ((winningTrades / totalTrades) * 100).toFixed(1) : 0;
-            document.getElementById('sim-trades').innerText = totalTrades;
-            document.getElementById('sim-winrate').innerText = `${winRate}%`;
-            
-            const profitEl = document.getElementById('sim-profit');
-            profitEl.innerText = `${totalProfit >= 0 ? '+' : '-'}$${Math.abs(totalProfit).toFixed(2)}`;
-            profitEl.className = "stat-value " + (totalProfit >= 0 ? 'up' : 'down');
-            if(totalTrades === 0) profitEl.className = "stat-value neutral";
+            if (isSimulating) {
+                const winRate = totalTrades > 0 ? ((winningTrades / totalTrades) * 100).toFixed(1) : 0;
+                document.getElementById('sim-trades').innerText = totalTrades;
+                document.getElementById('sim-winrate').innerText = `${winRate}%`;
+                
+                const profitEl = document.getElementById('sim-profit');
+                profitEl.innerText = `${totalProfit >= 0 ? '+' : '-'}$${Math.abs(totalProfit).toFixed(2)}`;
+                profitEl.className = "stat-value " + (totalProfit >= 0 ? 'up' : 'down');
+                if(totalTrades === 0) profitEl.className = "stat-value neutral";
+            }
         }
 
         tickerInput.addEventListener('input', function() {
@@ -1203,7 +1271,7 @@ HTML_CONTENT = r"""
                 
                 candlestickSeries.setData(data);
                 updatePriceText(data[data.length - 1].close);
-                if (isSimulating) runSimulation(lastFetchedData);
+                if (isSimulating || showExtremesValidation) runSimulation(lastFetchedData);
                 
                 if (needsReset) {
                     needsReset = false;
@@ -1242,18 +1310,18 @@ def clean_name(name):
 def is_int(x): return isinstance(x, int) and not isinstance(x, bool)
 def is_num(x): return isinstance(x, (int, float)) and not isinstance(x, bool)
 
-# --- UPDATED: added 'mult' and 'avg' period validations ---
 def valid_operand(o, allow_num):
     if not isinstance(o, dict): return False
     t = o.get('type')
     if t == 'num': return allow_num and is_num(o.get('value'))
     if t not in VALUE_TYPES: return False
-    n = o.get('n')
+    n = o.get('n', 0)
     if not is_int(n) or n < 0 or n > 100000: return False
     
-    if t in ('sma', 'avgLowPivot', 'avgHighPivot'):
+    if t == 'avg':
         p = o.get('period')
         if not is_int(p) or p < 1 or p > 100000: return False
+        if o.get('avgType') not in VALUE_TYPES or o.get('avgType') == 'avg': return False
         
     if 'mult' in o and not is_num(o.get('mult')): return False
 
@@ -1268,18 +1336,42 @@ def validate_clauses(clauses):
         if not valid_operand(c.get('right'), True): return False
     return True
 
+def migrate_operand_dict(o):
+    if not isinstance(o, dict): return o
+    t = o.get('type')
+    if t == 'sma':
+        o['type'] = 'avg'
+        o['avgType'] = 'close'
+        o['n'] = 0
+    elif t == 'avgLowPivot':
+        o['type'] = 'avg'
+        o['avgType'] = 'lowPivot'
+        o['n'] = 0
+    elif t == 'avgHighPivot':
+        o['type'] = 'avg'
+        o['avgType'] = 'highPivot'
+        o['n'] = 0
+    return o
+
 def migrate_operand(key):
     m = re.fullmatch(r'(open|high|low|close)(\d*)', key)
     if m: return {"type": m.group(1), "n": int(m.group(2) or 0)}
     m = re.fullmatch(r'sma(\d+)', key)
-    if m: return {"type": "sma", "period": int(m.group(1)), "n": 0}
+    if m: return {"type": "avg", "avgType": "close", "period": int(m.group(1)), "n": 0}
     m = re.fullmatch(r'(low|high)Pivot(\d+)', key)
     if m: return {"type": m.group(1) + "Pivot", "n": int(m.group(2))}
     if key in ('quickLow', 'quickHigh'): return {"type": key, "n": 0}
     return None
 
 def migrate_clause(c):
-    if not isinstance(c, dict) or isinstance(c.get('left'), dict): return c 
+    if not isinstance(c, dict): return c 
+    
+    if isinstance(c.get('left'), dict):
+        c['left'] = migrate_operand_dict(c.get('left'))
+        if isinstance(c.get('right'), dict):
+            c['right'] = migrate_operand_dict(c.get('right'))
+        return c
+        
     left = migrate_operand(str(c.get('left')))
     if left is None: return None
     
@@ -1288,7 +1380,6 @@ def migrate_clause(c):
     else:
         right = migrate_operand(str(c.get('right')))
         if right is None: return None
-        # --- UPDATED: Preserve old multipliers when loading if they exist ---
         mult_val = c.get('mult')
         if mult_val is not None:
             right['mult'] = mult_val

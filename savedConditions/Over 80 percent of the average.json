@@ -7,12 +7,13 @@
         "n": 0,
         "type": "highPivot"
       },
-      "op": ">=",
+      "op": ">",
       "right": {
+        "avgType": "highPivot",
         "mult": 0.8,
         "n": 0,
         "period": 4,
-        "type": "avgHighPivot"
+        "type": "avg"
       }
     },
     {
@@ -23,10 +24,11 @@
       },
       "op": ">",
       "right": {
+        "avgType": "highPivot",
         "mult": 0.8,
         "n": 0,
         "period": 4,
-        "type": "avgHighPivot"
+        "type": "avg"
       }
     },
     {
@@ -37,10 +39,11 @@
       },
       "op": ">",
       "right": {
+        "avgType": "highPivot",
         "mult": 0.8,
         "n": 0,
         "period": 4,
-        "type": "avgHighPivot"
+        "type": "avg"
       }
     },
     {
@@ -51,10 +54,11 @@
       },
       "op": ">",
       "right": {
+        "avgType": "highPivot",
         "mult": 0.8,
         "n": 0,
         "period": 4,
-        "type": "avgHighPivot"
+        "type": "avg"
       }
     }
   ]
