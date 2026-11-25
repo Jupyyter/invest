@@ -1,0 +1,33 @@
+{
+  "symbol": "BINANCE:BTCUSDC",
+  "label": "BTCUSDC",
+  "period_type": "day",
+  "period_val": "25/11/26",
+  "invest": 100.0,
+  "check": 30,
+  "charts": [
+    {
+      "num": 5,
+      "unit": "m",
+      "conds": []
+    },
+    {
+      "num": 1,
+      "unit": "m",
+      "conds": [
+        "aaa"
+      ]
+    }
+  ],
+  "show": {
+    "zigzag": true,
+    "pivots": true,
+    "falsePivots": false,
+    "quick": false,
+    "falseQuick": false,
+    "volume": true,
+    "asof": false
+  },
+  "selected": 1,
+  "name": "aaa"
+}

@@ -1,9 +1,0 @@
-{
-  "name": "Breakout Above Swing High",
-  "clauses": [
-    { "left": { "type": "close", "n": 0 }, "op": ">", "right": { "type": "highPivot", "n": 0 } },
-    { "left": { "type": "close", "n": 1 }, "op": "<=", "right": { "type": "highPivot", "n": 0 } },
-    { "left": { "type": "lowPivot", "n": 0 }, "op": ">", "right": { "type": "lowPivot", "n": 1 } },
-    { "left": { "type": "close", "n": 0 }, "op": ">", "right": { "type": "sma", "period": 20, "n": 0 } }
-  ]
-}

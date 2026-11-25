@@ -1,0 +1,2549 @@
+<!DOCTYPE html>
+<html>
+<head>
+    <meta charset="utf-8">
+    <title>Strategy Simulator</title>
+    <script src="https://unpkg.com/lightweight-charts@5.2.1/dist/lightweight-charts.standalone.production.js"></script>
+    <script src="https://cdn.jsdelivr.net/npm/flatpickr"></script>
+    <link rel="stylesheet" href="https://cdn.jsdelivr.net/npm/flatpickr/dist/flatpickr.min.css">
+    <link rel="stylesheet" type="text/css" href="https://npmcdn.com/flatpickr/dist/themes/dark.css">
+    <style>
+        body { font-family: Arial, sans-serif; text-align: center; margin-top: 12px; background-color: #131722; color: white; margin-bottom: 20px; overflow-x: hidden; }
+
+        .controls { margin-bottom: 15px; display: flex; justify-content: center; align-items: center; gap: 15px; flex-wrap: wrap; }
+
+        .search-container { position: relative; width: 220px; text-align: left; }
+        #ticker-input { width: 100%; padding: 10px; font-size: 15px; border-radius: 5px; background: #2B2B43; color: white; border: 1px solid #434651; outline: none; box-sizing: border-box; }
+        #ticker-input:focus { border-color: #26a69a; }
+
+        .autocomplete-items { position: absolute; border: 1px solid #434651; border-top: none; z-index: 99; top: 100%; left: 0; right: 0; background-color: #2B2B43; max-height: 250px; overflow-y: auto; border-radius: 0 0 5px 5px; box-shadow: 0 4px 12px rgba(0,0,0,0.5); display: none; }
+        .autocomplete-items div { padding: 10px; cursor: pointer; border-bottom: 1px solid #131722; display: flex; justify-content: space-between; align-items: center; }
+        .autocomplete-items div:hover { background-color: #434651; }
+        .symbol-text { font-weight: bold; color: #26a69a; font-size: 1em; }
+        .name-text { font-size: 0.8em; color: #a3a6af; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; max-width: 65%; text-align: right;}
+
+        .tf-group { display: flex; align-items: center; background: #2B2B43; padding: 5px 10px; border-radius: 5px; border: 1px solid #434651; gap: 8px;}
+        .tf-label { color: #a3a6af; font-size: 12px; font-weight: bold; letter-spacing: 0.5px; margin-right: 2px;}
+
+        #period-type, #period-val-day, #period-val-week, #period-val-month, #period-val-year, #candle-num, #candle-unit, #invest-amount, #check-pct { padding: 6px; border-radius: 4px; border: 1px solid #434651; background: #131722; color: white; font-size: 15px; outline: none; cursor: pointer;}
+        #candle-num, #invest-amount, #period-val-year, #period-val-day, #period-val-week, #period-val-month, #check-pct { text-align: center; }
+
+        .price-container { background: #2B2B43; padding: 8px 15px; border-radius: 5px; border: 1px solid #434651; font-size: 1em; }
+        .price { font-size: 1.2em; font-weight: bold; }
+        .up { color: #26a69a; }
+        .down { color: #ef5350; }
+        .neutral { color: #d1d4dc; }
+
+        .sim-controls-group { display: flex; align-items: center; background: #2B2B43; padding: 5px 10px 5px 15px; border-radius: 5px; border: 1px solid #434651; gap: 10px;}
+        #sim-btn { padding: 8px 15px; font-size: 15px; border-radius: 4px; background: #2962FF; color: white; border: none; cursor: pointer; font-weight: bold; transition: 0.2s; }
+        #sim-btn:hover { opacity: 0.8; }
+        #sim-btn.active { background: #ef5350; }
+
+        .panel-toggle { padding: 9px 14px; font-size: 14px; border-radius: 5px; background: #2B2B43; color: white; border: 1px solid #434651; cursor: pointer; font-weight: bold; }
+        .panel-toggle:hover { border-color: #2962FF; }
+
+        .layers { font-size: 13px; color: #d1d4dc; gap: 14px; }
+        .layers label { cursor: pointer; display: inline-flex; align-items: center; gap: 5px; user-select: none; }
+        .layers input { cursor: pointer; }
+        .swatch { display: inline-block; width: 9px; height: 9px; border-radius: 2px; }
+
+        #sim-stats-wrapper { display: none; flex-direction: column; align-items: center; margin-bottom: 15px;}
+        #sim-stats { background: rgba(41, 98, 255, 0.1); padding: 10px 20px; border-radius: 5px; border: 1px solid #2962FF; font-size: 1.05em; width: fit-content; }
+        #sim-stats table { border-collapse: collapse; }
+        #sim-stats td, #sim-stats th { padding: 3px 14px; text-align: right; }
+        #sim-stats th { color: #a3a6af; font-size: 0.75em; text-transform: uppercase; letter-spacing: 1px; font-weight: normal; }
+        #sim-stats td:first-child, #sim-stats th:first-child { text-align: left; color: #a3a6af; font-size: 0.85em; text-transform: uppercase; letter-spacing: 1px; }
+        #sim-stats tr.total td { border-top: 1px solid #434651; font-weight: bold; }
+        .stat-value { font-weight: bold; }
+        .sim-subtitle { font-size: 0.85em; color: #FFEB3B; margin-top: 5px; font-weight: bold; max-width: 1100px; }
+        .sim-note { font-size: 0.8em; color: #a3a6af; margin-top: 4px; max-width: 1100px; }
+
+        #sources-panel .key-row { display: flex; gap: 10px; align-items: center; flex-wrap: wrap; margin: 6px 0; }
+        #sources-panel .key-row label { color: #a3a6af; font-size: 12px; font-weight: bold; letter-spacing: 0.5px; min-width: 95px; }
+        #sources-panel input[type=password], #sources-panel input[type=text] { padding: 7px; border-radius: 4px; border: 1px solid #434651; background: #131722; color: white; font-size: 14px; width: 330px; outline: none; }
+        #sources-panel select { padding: 6px; border-radius: 4px; border: 1px solid #434651; background: #131722; color: white; font-size: 13px; }
+        #sources-panel h4 { margin: 12px 0 4px 0; color: #d1d4dc; font-size: 0.92em; }
+        #sources-panel a { color: #64b5f6; }
+        .src-state { font-size: 12px; font-weight: bold; }
+        .src-state.ok { color: #26a69a; }
+        .src-state.no { color: #FFEB3B; }
+        /* pop-up windows (Data sources, Conditions) */
+        .modal-overlay { position: fixed; inset: 0; z-index: 1000; display: none; align-items: center; justify-content: center;
+                         background: rgba(5, 7, 12, 0.78); }
+        .modal-overlay.open { display: flex; }
+        .modal-box { position: relative; width: 95vw; max-width: 1300px; max-height: 90vh; overflow-y: auto; overscroll-behavior: contain;
+                     background: #1e2130; border: 1px solid #434651; border-radius: 8px; box-shadow: 0 12px 40px rgba(0,0,0,0.6);
+                     padding: 14px; box-sizing: border-box; display: flex; flex-direction: column; gap: 15px; text-align: left; }
+        .modal-close { position: sticky; top: 0; align-self: flex-end; margin-bottom: -44px; z-index: 2; width: 34px; height: 34px; flex: none;
+                       border-radius: 50%; border: 1px solid #434651; background: #131722; color: #d1d4dc; font-size: 18px; cursor: pointer; line-height: 1; }
+        .modal-close:hover { background: #ef5350; border-color: #ef5350; color: white; }
+        body.modal-open, body.drawer-open { overflow: hidden; }
+        .panel-col { background: #2B2B43; border: 1px solid #434651; border-radius: 6px; padding: 12px 15px; box-sizing: border-box; }
+        .panel-col h3 { margin: 0 0 8px 0; color: #d1d4dc; font-size: 1em; display: flex; justify-content: space-between; align-items: center; }
+        .hint { color: #a3a6af; font-size: 0.8em; margin-bottom: 8px; line-height: 1.4; }
+        #cond-name { width: 100%; max-width: 400px; padding: 8px; box-sizing: border-box; border-radius: 4px; background: #131722; color: white; border: 1px solid #434651; margin-bottom: 8px; font-size: 14px; }
+        .rule-row { display: flex; gap: 8px; align-items: center; margin-bottom: 6px; flex-wrap: wrap; }
+        .operand { display: inline-flex; align-items: center; gap: 3px; }
+        .rule-row select, .rule-row input { padding: 5px; border-radius: 4px; background: #131722; color: white; border: 1px solid #434651; font-size: 13px; }
+        .idx-input { width: 52px; }
+        .val-input { width: 90px; }
+        .tf-input { width: 46px; text-align: center; border-color: #2962FF !important; }
+        .tf-input::placeholder { color: #5d6070; }
+        .bracket { color: #a3a6af; font-weight: bold; }
+        .small-btn { padding: 6px 12px; border-radius: 4px; border: 1px solid #434651; background: #131722; color: white; cursor: pointer; font-size: 13px; }
+        .small-btn:hover { border-color: #2962FF; }
+        .save-btn { background: #26a69a; border-color: #26a69a; font-weight: bold; }
+        .del-btn { background: #ef5350; border-color: #ef5350; font-weight: bold; padding: 5px 10px; }
+        .del-btn:hover { background: #d32f2f; border-color: #d32f2f; }
+        .row-btns { display: flex; gap: 8px; margin-top: 8px; }
+        .msg { margin-top: 8px; font-size: 0.85em; min-height: 1em; }
+        .msg.ok { color: #26a69a; }
+        .msg.err { color: #ff5252; }
+        .saved-item { padding: 8px 0; border-bottom: 1px solid #131722; }
+        .saved-head { display: flex; align-items: flex-start; gap: 8px; }
+        .saved-head input[type=checkbox] { margin-top: 3px; cursor: pointer; }
+        .saved-info { flex: 1; }
+        .saved-name { font-weight: bold; color: #d1d4dc; }
+        .saved-desc { font-size: 0.78em; color: #a3a6af; margin-top: 2px; }
+        .saved-editor { margin-top: 8px; padding: 10px; background: #1b1e2e; border: 1px solid #434651; border-radius: 4px; }
+
+        #glossary { width: 100%; margin: 0; text-align: left; color: #d1d4dc; }
+        #glossary h2 { font-size: 1.25em; margin: 0 0 4px 0; color: #d1d4dc; }
+        #glossary .gl-intro { color: #a3a6af; font-size: 0.85em; margin-bottom: 14px; }
+        .gl-grid { display: grid; grid-template-columns: repeat(auto-fill, minmax(420px, 1fr)); gap: 14px; }
+        .gl-card { background: #1b1e2e; border: 1px solid #2f3245; border-radius: 6px; padding: 12px 14px; }
+        .gl-card h3 { margin: 0 0 8px 0; font-size: 0.95em; color: #FFD600; letter-spacing: 0.3px; }
+        .gl-card dl { margin: 0; display: grid; grid-template-columns: fit-content(40%) 1fr; column-gap: 12px; row-gap: 5px; font-size: 0.82em; line-height: 1.45; }
+        .gl-card dt { font-family: Consolas, Menlo, monospace; color: #d1d4dc; font-weight: bold; }
+        .gl-card dd { margin: 0; color: #a3a6af; }
+        .gl-card dd b { color: #d1d4dc; font-weight: normal; }
+        .gl-sub { grid-column: 1 / -1; color: #64b5f6; font-size: 0.95em; margin-top: 6px; font-weight: bold; }
+        .gl-wide { grid-column: 1 / -1; }
+        .gl-cols { columns: 2 460px; column-gap: 28px; margin-top: 4px; }
+        .gl-group { break-inside: avoid; margin-bottom: 12px; }
+        .gl-group h4 { margin: 0 0 5px 0; font-size: 0.8em; color: #a3a6af; font-weight: bold; text-transform: uppercase; letter-spacing: 0.5px; }
+        .gl-for { color: #6c7086; font-size: 0.92em; margin-top: 1px; }
+        .gl-dot { display: inline-block; width: 9px; height: 9px; border-radius: 50%; margin-right: 4px; vertical-align: middle; }
+
+        #engine-line { margin: 10px auto 0 auto; width: 97%; font-size: 12px; color: #a3a6af; line-height: 1.6; font-family: Consolas, Menlo, monospace; }
+        #engine-line b { color: #d1d4dc; font-weight: normal; }
+        #error-log { margin-top: 10px; font-family: monospace; font-weight: bold; font-size: 1.1em; display: flex; align-items: center; justify-content: center; gap: 10px; min-height: 25px;}
+
+        /* the block between two rules of a condition */
+        .join-row { display: flex; align-items: center; gap: 8px; margin: 2px 0 8px 0; }
+        .join-row::before { content: ""; width: 18px; border-top: 1px dashed #434651; }
+        .join-row::after { content: ""; flex: 1; max-width: 420px; border-top: 1px dashed #434651; }
+        .join-select { padding: 3px 6px !important; border-radius: 4px; font-size: 12px !important; font-weight: bold; letter-spacing: 1px;
+                       cursor: pointer; color: white !important; outline: none; }
+        .join-select.and { background: #2B2B43 !important; border: 1px solid #5d6070 !important; }
+        .join-select.or { background: #7a4a00 !important; border: 1px solid #FF9800 !important; }
+        .join-row.or { margin: 8px 0 12px 0; }
+        .join-row.or::before, .join-row.or::after { border-top: 2px solid #FF9800; }
+
+        /* top bar and side menu */
+        #topbar { display: flex; align-items: center; gap: 12px; width: 97%; min-height: 42px; margin: 0 auto 10px auto; padding-left: 54px;
+                  box-sizing: border-box; text-align: left; }
+        /* the menu button stays in the top left corner, also when the page is scrolled */
+        #menu-btn { position: fixed; top: 15px; left: calc(8px + 1.5%); z-index: 850; width: 42px; height: 36px; display: flex; flex-direction: column;
+                    justify-content: center; gap: 5px; padding: 0 10px; background: #2B2B43; border: 1px solid #434651; border-radius: 5px;
+                    cursor: pointer; box-sizing: border-box; box-shadow: 0 2px 10px rgba(0, 0, 0, 0.5); }
+        #menu-btn span { display: block; height: 3px; background: #d1d4dc; border-radius: 2px; }
+        #menu-btn:hover { border-color: #2962FF; }
+        #project-dirty { font-size: 12px; color: #a3a6af; }
+        #project-dirty.changed { color: #FFEB3B; }
+        #drawer-overlay { position: fixed; inset: 0; background: rgba(5, 7, 12, 0.6); z-index: 900; display: none; }
+        #drawer { position: fixed; top: 0; left: 0; bottom: 0; width: 310px; max-width: 86vw; z-index: 950; background: #1e2130;
+                  border-right: 1px solid #434651; box-shadow: 8px 0 30px rgba(0,0,0,0.5); display: flex; flex-direction: column;
+                  text-align: left; transform: translateX(-102%); transition: transform 0.18s ease; }
+        body.drawer-open #drawer { transform: none; }
+        body.drawer-open #drawer-overlay { display: block; }
+        .drawer-head { display: flex; justify-content: space-between; align-items: center; padding: 12px 14px 8px 14px; color: #a3a6af;
+                       font-size: 12px; font-weight: bold; letter-spacing: 1px; }
+        #drawer-close { width: 32px; height: 32px; padding: 0; display: inline-flex; align-items: center; justify-content: center; border-radius: 50%;
+                        border: 1px solid #4a4e63; background: #2B2B43; color: #c9ccd6; cursor: pointer; }
+        #drawer-close svg { width: 12px; height: 12px; }
+        #drawer-close:hover { background: #ef5350; border-color: #ef5350; color: white; }
+
+        /* pop-ups: a title bar that never scrolls (title on the left, x on the right) and the content under it, which scrolls */
+        .modal-box { overflow: hidden; padding: 0; gap: 0; }
+        .modal-head { flex: none; display: flex; align-items: center; justify-content: space-between; gap: 12px; padding: 10px 12px 10px 18px;
+                      background: #1e2130; border-bottom: 1px solid #343850; }
+        .modal-title { font-size: 1.1em; font-weight: bold; color: #d1d4dc; }
+        .modal-body { flex: 1 1 auto; min-height: 0; overflow-y: auto; overscroll-behavior: contain; padding: 14px;
+                      display: flex; flex-direction: column; gap: 15px; }
+        .modal-close { position: static; flex: none; width: 34px; height: 34px; margin: 0; padding: 0; display: inline-flex; align-items: center;
+                       justify-content: center; border-radius: 50%; border: 1px solid #4a4e63; background: #2B2B43; color: #c9ccd6;
+                       font-size: 0; line-height: 0; cursor: pointer; box-shadow: none; }
+        .modal-close svg { width: 14px; height: 14px; }
+        .modal-close:hover { background: #ef5350; border-color: #ef5350; color: white; }
+        .modal-close:focus-visible, #drawer-close:focus-visible { outline: 2px solid #2962FF; outline-offset: 2px; }
+        .drawer-item { display: block; width: 100%; box-sizing: border-box; text-align: left; padding: 11px 14px; background: none; border: none;
+                       border-top: 1px solid #2B2B43; color: #d1d4dc; font-size: 14px; cursor: pointer; font-family: inherit; }
+        .drawer-item:hover { background: #2B2B43; }
+        .drawer-item.current { background: rgba(41, 98, 255, 0.18); box-shadow: inset 3px 0 0 #2962FF; }
+        .drawer-item .pj-name { font-weight: bold; display: block; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+        .drawer-item .pj-sub { font-size: 12px; color: #a3a6af; display: block; margin-top: 2px; }
+        #new-project-btn { color: #64b5f6; font-weight: bold; }
+        #project-list { flex: 1; overflow-y: auto; overscroll-behavior: contain; }
+        #project-list .hint { padding: 10px 14px; margin: 0; }
+        .drawer-bottom { border-top: 1px solid #434651; }
+        .drawer-bottom .drawer-item { font-weight: bold; }
+        .src-dot { display: inline-block; width: 8px; height: 8px; border-radius: 50%; margin-right: 8px; background: #FFEB3B; vertical-align: middle; }
+        .src-dot.ok { background: #26a69a; }
+
+        /* the two sections above the charts */
+        .section { width: 97%; margin: 0 auto 10px auto; box-sizing: border-box; border: 1px solid #2f3245; border-radius: 8px;
+                   background: #171b29; padding: 8px 12px 10px 12px; }
+        .section-title { text-align: left; font-size: 11px; letter-spacing: 1px; font-weight: bold; color: #a3a6af; margin-bottom: 8px; }
+        .section-title b { color: #d1d4dc; }
+        .section-title .st-note { font-weight: normal; letter-spacing: 0; text-transform: none; margin-left: 8px; }
+        .section .controls { margin-bottom: 0; justify-content: flex-start; row-gap: 10px; }
+        .section .controls + .controls { margin-top: 10px; }
+        #sel-section { border-color: #2962FF; }
+        #sel-section .section-title b { color: #82a8ff; }
+        #project-name { padding: 6px 8px; border-radius: 4px; border: 1px solid #434651; background: #131722; color: white; font-size: 14px; outline: none; width: 190px; }
+        #project-msg { font-size: 12px; color: #26a69a; text-align: left; }
+        #project-msg.err { color: #ff5252; }
+        .panel-toggle.plain { font-weight: normal; }
+        .panel-toggle:disabled { opacity: 0.45; cursor: default; border-color: #434651; }
+        #save-project-btn { background: #26a69a; border-color: #26a69a; }
+        #remove-group { display: inline-flex; gap: 8px; }
+        #show-group { gap: 11px; }
+        #show-group label { gap: 4px; }
+        #show-group .tf-label { margin-right: 0; }
+        #remove-yes, #remove-no { display: none; min-width: 64px; }
+        #remove-group.asking #remove-chart-btn { display: none; }
+        #remove-group.asking #remove-yes, #remove-group.asking #remove-no { display: inline-block; }
+        #remove-yes { background: #ef5350; border-color: #ef5350; }
+        #remove-yes:hover { background: #d32f2f; border-color: #d32f2f; }
+
+        /* charts as tabs: only the open tab's chart is on screen. Tabs go from the biggest candles (left) to the smallest (right) */
+        #chart-panel { width: 97%; margin: 0 auto; }
+        #tab-bar { display: flex; align-items: flex-end; gap: 4px; padding: 0 0 0 4px; border-bottom: 2px solid #2962FF; }
+        .chart-tab { display: flex; align-items: center; gap: 8px; min-width: 0; flex: 0 1 auto; max-width: 380px; padding: 8px 14px;
+                     background: #1e2130; color: #a3a6af; border: 1px solid #434651; border-bottom: none; border-radius: 8px 8px 0 0;
+                     font-size: 13px; font-family: inherit; white-space: nowrap; overflow: hidden; cursor: pointer; text-align: left; }
+        .chart-tab:hover { background: #2B2B43; color: #d1d4dc; }
+        .chart-tab.selected { background: #2962FF; border-color: #2962FF; color: white; }
+        .ch-pos { display: inline-flex; align-items: center; justify-content: center; width: 19px; height: 19px; border-radius: 50%;
+                  background: #434651; color: white; font-size: 11px; font-weight: bold; flex: none; }
+        .chart-tab.selected .ch-pos { background: white; color: #2962FF; }
+        .ch-tf { font-weight: bold; font-size: 14px; color: #d1d4dc; flex: none; }
+        .chart-tab.selected .ch-tf { color: white; }
+        .ch-role { font-size: 12px; flex: none; }
+        .ch-conds { color: #FFEB3B; font-size: 12px; overflow: hidden; text-overflow: ellipsis; min-width: 0; }
+        .ch-conds.none { color: #6c7086; }
+        .chart-tab.selected .ch-conds { color: #FFF59D; }
+        .chart-tab.selected .ch-conds.none { color: #c5d3ff; }
+        #add-chart-btn { flex: none; margin-left: 4px; padding: 7px 14px; border-radius: 8px 8px 0 0; border-bottom: none; font-size: 13px; }
+        #charts-row { position: relative; }
+        .chart-box { position: relative; padding: 4px; background: #2B2B43; border: 2px solid #2962FF; border-top: none;
+                     border-radius: 0 0 8px 8px; box-sizing: border-box; box-shadow: 0px 8px 20px rgba(41, 98, 255, 0.12); }
+        .chart-area { width: 100%; height: calc(100vh - 420px); min-height: 340px; background: #131722; border-radius: 4px; cursor: grab; overflow: hidden; }
+        .chart-area:active { cursor: grabbing; }
+        .legend { position: absolute; top: 12px; left: 12px; z-index: 90; text-align: left; font-size: 12px; line-height: 1.5; color: #d1d4dc;
+                  background: rgba(19, 23, 34, 0.82); border: 1px solid #434651; border-radius: 4px; padding: 5px 9px; pointer-events: none;
+                  max-width: calc(100% - 90px); display: none; font-family: Consolas, Menlo, monospace; }
+        .legend .lg-k { color: #a3a6af; }
+        .legend .lg-head { color: #a3a6af; }
+        .legend .lg-pin { color: #FFEB3B; font-weight: bold; }
+        .legend .lg-tag { color: #FFD600; }
+        .legend .lg-tag.f { color: #9e9e9e; }
+        .legend .lg-tag.q { color: #64b5f6; }
+        .recenter-btn { position: absolute; bottom: 25px; left: 25px; z-index: 100; padding: 7px 12px; background: rgba(43, 43, 67, 0.9);
+                        border: 1px solid #434651; color: white; border-radius: 4px; cursor: pointer; font-size: 12px; display: none; font-weight: bold; }
+        .recenter-btn:hover { background: #2962FF; }
+
+        /* the question before a download */
+        #download-bar { display: none; align-items: center; justify-content: center; gap: 12px; flex-wrap: wrap; width: 97%; margin: 12px auto 0 auto;
+                        box-sizing: border-box; padding: 10px 14px; border: 1px solid #FFEB3B; border-radius: 6px; background: rgba(255, 235, 59, 0.07);
+                        font-size: 15px; color: #f1f1f1; }
+        #download-bar.open { display: flex; }
+        #download-bar button { padding: 7px 22px; font-size: 15px; border-radius: 4px; border: 1px solid #434651; background: #131722; color: white;
+                               cursor: pointer; font-weight: bold; }
+        #download-yes { background: #26a69a !important; border-color: #26a69a !important; }
+        #download-bar button:hover { opacity: 0.85; }
+    </style>
+</head>
+<body>
+    <div id="topbar">
+        <button id="menu-btn" title="Projects, data sources, explanations" aria-label="Menu"><span></span><span></span><span></span></button>
+        <div class="tf-group">
+            <span class="tf-label">PROJECT:</span>
+            <input type="text" id="project-name" placeholder="Project name" maxlength="60" autocomplete="off">
+            <button id="save-project-btn" class="small-btn save-btn">Save project</button>
+        </div>
+        <span id="project-dirty"></span>
+        <span id="project-msg"></span>
+    </div>
+
+    <div id="drawer-overlay"></div>
+    <div id="drawer" role="dialog" aria-label="Menu">
+        <div class="drawer-head"><span>PROJECTS</span><button id="drawer-close" title="Close" aria-label="Close"><svg viewBox="0 0 14 14" aria-hidden="true"><path d="M2.5 2.5 L11.5 11.5 M11.5 2.5 L2.5 11.5" stroke="currentColor" stroke-width="2" stroke-linecap="round" fill="none"/></svg></button></div>
+        <button class="drawer-item" id="new-project-btn">+ New project</button>
+        <div id="project-list"></div>
+        <div class="drawer-bottom">
+            <button class="drawer-item" id="sources-toggle" title="Where crypto and stock candles come from, and the keys for stocks"><span class="src-dot" id="src-dot"></span>Data sources</button>
+            <button class="drawer-item" id="glossary-toggle">What everything means</button>
+        </div>
+    </div>
+
+    <div class="section" id="all-section">
+        <div class="section-title">ALL CHARTS <span class="st-note">the same for every chart</span></div>
+        <div class="controls">
+            <div class="search-container">
+                <input type="text" id="ticker-input" placeholder="Search (BTC, NVDA, Apple)..." autocomplete="off">
+                <div id="autocomplete-list" class="autocomplete-items"></div>
+            </div>
+
+            <div class="tf-group">
+                <span class="tf-label">PERIOD:</span>
+                <select id="period-type">
+                    <option value="day">Day</option>
+                    <option value="week">Week</option>
+                    <option value="month">Month</option>
+                    <option value="year">Year</option>
+                    <option value="all" selected>All Time</option>
+                </select>
+                <input type="text" id="period-val-day" placeholder="DD/MM/YY" style="display:none; width: 85px;">
+                <input type="text" id="period-val-week" placeholder="DD/MM/YY" title="Pick any day in the week" style="display:none; width: 85px;">
+                <input type="text" id="period-val-month" placeholder="MM/YY" style="display:none; width: 75px;">
+                <input type="number" id="period-val-year" placeholder="YYYY" min="1900" max="2100" style="display:none; width: 65px;">
+            </div>
+
+            <div class="price-container">
+                Price: <span class="price neutral" id="price-display">Loading...</span>
+            </div>
+
+            <div class="sim-controls-group">
+                <span class="tf-label">INVEST:</span>
+                <span style="color: #26a69a; font-weight: bold;">$</span>
+                <input type="number" id="invest-amount" value="100" min="1" style="width: 80px;">
+                <button id="sim-btn">Simulate Strategy</button>
+                <span class="tf-label" title="The last part of the period is kept aside as a check. Tune conditions on the first part only.">CHECK LAST</span>
+                <input type="number" id="check-pct" value="30" min="0" max="90" style="width: 50px;" title="The last part of the period is kept aside as a check. Tune conditions on the first part only.">
+                <span class="tf-label">%</span>
+            </div>
+        </div>
+        <div class="controls">
+            <div class="layers" id="show-group" style="display:flex; align-items:center; flex-wrap:wrap; margin-left:auto;" title="What to draw. The same for every chart.">
+                <span class="tf-label">SHOW:</span>
+                <label><input type="checkbox" data-layer="zigzag" checked><span class="swatch" style="background:#FFFF00"></span>Zigzag</label>
+                <label><input type="checkbox" data-layer="pivots" checked><span class="swatch" style="background:#FFD600"></span>Pivots</label>
+                <label><input type="checkbox" data-layer="falsePivots"><span class="swatch" style="background:#9e9e9e"></span>False pivots</label>
+                <label><input type="checkbox" data-layer="quick"><span class="swatch" style="background:#2196F3"></span>Quick extremes</label>
+                <label><input type="checkbox" data-layer="falseQuick"><span class="swatch" style="background:#787b86"></span>False extremes</label>
+                <label><input type="checkbox" data-layer="volume" checked><span class="swatch" style="background:#5d6070"></span>Volume</label>
+                <label title="Click a candle to pin it. With this on, each chart shows only what the engine knew at the close of the candle pinned on it."><input type="checkbox" data-layer="asof">As known at pinned candle</label>
+            </div>
+        </div>
+    </div>
+
+    <div class="section" id="sel-section">
+        <div class="section-title">SELECTED CHART: <b id="sel-name"></b> <span class="st-note" id="sel-note"></span></div>
+        <div class="controls">
+            <div class="tf-group">
+                <span class="tf-label">CANDLE:</span>
+                <input type="number" id="candle-num" value="5" min="1" style="width: 50px;">
+                <select id="candle-unit">
+                    <option value="m">Min</option>
+                    <option value="h">Hour</option>
+                    <option value="d" selected>Day</option>
+                </select>
+            </div>
+
+            <button id="builder-toggle" class="panel-toggle">Conditions</button>
+
+            <span id="remove-group">
+                <button id="remove-chart-btn" class="panel-toggle plain" title="Removes the chart of the open tab">Remove chart</button>
+                <button id="remove-yes" class="panel-toggle" title="Yes, remove this chart">Yes</button>
+                <button id="remove-no" class="panel-toggle plain" title="No, keep it">No</button>
+            </span>
+        </div>
+    </div>
+
+    <div id="sources-panel" class="modal-overlay"><div class="modal-box" role="dialog" aria-modal="true" aria-label="Data sources">
+        <div class="modal-head"><span class="modal-title">Data sources</span><button class="modal-close" title="Close" aria-label="Close"><svg viewBox="0 0 14 14" aria-hidden="true"><path d="M2.5 2.5 L11.5 11.5 M11.5 2.5 L2.5 11.5" stroke="currentColor" stroke-width="2" stroke-linecap="round" fill="none"/></svg></button></div>
+        <div class="modal-body">
+        <div class="panel-col">
+            <h4>Crypto &mdash; Binance <span class="src-state ok">no key needed</span></h4>
+            <div class="hint">Type a coin (BTC, ETH, SOL, bitcoin...) and pick the pair. Live, every closed candle arrives within seconds.</div>
+
+            <h4>Stocks &mdash; Alpaca (free) <span id="alpaca-state" class="src-state no">keys missing</span></h4>
+            <div class="hint">
+                1. Create a free account at <a href="https://alpaca.markets" target="_blank" rel="noopener">alpaca.markets</a> (an email is enough; a paper-trading account is all you need).<br>
+                2. In the Alpaca dashboard, on the Paper Trading page, find <b>API Keys</b> and press <b>Generate</b>.<br>
+                3. Paste both values here. They are kept in settings.json next to the program.<br>
+                Free plan: full-market data from all US exchanges, back to 2016, except the newest 15 minutes, so stock charts run
+                15 minutes behind. This does not change simulation results, only when you see them.<br>
+                Stocks use regular trading hours (09:30-16:00 New York), and the engine starts over at every market open.
+            </div>
+            <div class="key-row"><label for="alpaca-key-id">KEY ID</label><input type="text" id="alpaca-key-id" placeholder="PK..." autocomplete="off" spellcheck="false"></div>
+            <div class="key-row"><label for="alpaca-secret">SECRET KEY</label><input type="password" id="alpaca-secret" placeholder="paste the secret key" autocomplete="off"></div>
+            <div class="row-btns"><button class="small-btn save-btn" id="alpaca-save-btn">Save Alpaca keys</button></div>
+            <div id="alpaca-msg" class="msg"></div>
+
+            <div class="hint" id="src-summary" style="margin-top:10px"></div>
+        </div>
+        </div>
+    </div></div>
+
+    <div id="builder-panel" class="modal-overlay"><div class="modal-box" role="dialog" aria-modal="true" aria-label="Conditions">
+        <div class="modal-head"><span class="modal-title">Conditions</span><button class="modal-close" title="Close" aria-label="Close"><svg viewBox="0 0 14 14" aria-hidden="true"><path d="M2.5 2.5 L11.5 11.5 M11.5 2.5 L2.5 11.5" stroke="currentColor" stroke-width="2" stroke-linecap="round" fill="none"/></svg></button></div>
+        <div class="modal-body">
+        <div class="panel-col">
+            <h3>Create condition</h3>
+            <div class="hint">
+                A condition is a list of rules. Between two rules there is a block: <b>AND</b> (both must be true) or <b>OR</b> (one of them is enough); choose it in the block. AND is done before OR: <b>A AND B OR C</b> means (A AND B) OR C. Nothing is saved until you press Save.<br>
+                Each value is chosen in two boxes: <b>what</b> (Candle, Quick Low, Quick High, Local Low, Local High) and <b>which property</b> of it
+                (Close, Price, Swing, Span...).<br>
+                <b>[n]</b>: for a candle, n candles back (0 = the candle that just closed); for quick and local lows/highs,
+                0 = the latest, 1 = the one before, and so on. Statistics have no [n]. A value that does not exist yet makes the rule false.<br>
+                The small blue box before each value is its <b>candle size</b>: type 1m, 5m, 15m, 1h, 1d... or leave it empty to use the candle size of the chart the condition is ticked on.
+                A bigger candle counts only after it has closed.<br>
+                <b>&times;</b> multiplies the value (e.g. 0.7 = 70% of it). <b>Avg</b> averages the latest N values of something.
+                Everything is explained in the menu (three lines, top left), under "What everything means".
+            </div>
+            <input type="text" id="cond-name" placeholder="Condition name (this will be the file name)" maxlength="60">
+            <div id="rules-box"></div>
+            <div class="row-btns">
+                <button class="small-btn" id="add-rule-btn">+ Add rule</button>
+                <button class="small-btn save-btn" id="save-cond-btn">Save condition</button>
+            </div>
+            <div id="builder-msg" class="msg"></div>
+        </div>
+        <div class="panel-col">
+            <h3>Saved conditions <button class="small-btn" id="refresh-cond-btn">&#8635; Refresh</button></h3>
+            <div class="hint">The ticks belong to the chart of the open tab, <b id="saved-for"></b>; every chart has its own ticks.
+                A BUY happens only when every chart agrees, checked from the left chart to the right one: on each chart ALL its ticked conditions must be true.
+                Use View / Edit to see or change the rules of a saved condition.</div>
+            <div id="saved-list"></div>
+        </div>
+        </div>
+    </div></div>
+
+    <div id="glossary-panel" class="modal-overlay"><div class="modal-box" role="dialog" aria-modal="true" aria-label="What everything means">
+        <div class="modal-head"><span class="modal-title">What everything means</span><button class="modal-close" title="Close" aria-label="Close"><svg viewBox="0 0 14 14" aria-hidden="true"><path d="M2.5 2.5 L11.5 11.5 M11.5 2.5 L2.5 11.5" stroke="currentColor" stroke-width="2" stroke-linecap="round" fill="none"/></svg></button></div>
+        <div class="modal-body">
+        <div id="glossary">
+            <div class="gl-intro">Times on the page are UTC (Romania is UTC+2 in winter, UTC+3 in summer). Percentages are written as percent: 0.42 means 0.42%.</div>
+        <div class="gl-grid">
+
+            <div class="gl-card">
+                <h3>The ideas behind the chart</h3>
+                <dl>
+                    <dt>Quick Low (QL)</dt><dd>A candle whose low is lower than the candles around it: a small turning point down. <b>Quick High (QH)</b> is the same upwards.</dd>
+                    <dt>Type 1 / 2</dt><dd>Type 1 is found one candle after it, type 2 two candles after it. Type 1 turns are sharper.</dd>
+                    <dt>Waiting</dt><dd>The newest quick extreme. There is always exactly one.</dd>
+                    <dt>Confirmed</dt><dd>An opposite quick extreme came after it (a high after a low, or a low after a high).</dd>
+                    <dt>False</dt><dd>Two of the same kind came in a row: the weaker one is false (for lows the higher one, for highs the lower one). If they are exactly equal, the newer one is "false equal".</dd>
+                    <dt>Local Low / High</dt><dd>Also called <b>pivots (PL / PH)</b>: the important turning points, chosen from the quick extremes. A new local high must reach the previous local high; a new local low must reach the previous local low (both with the band's tolerance). They always alternate low, high, low...</dd>
+                    <dt>Swing</dt><dd>Size of a move between two turning points, in %: bigger price / smaller price - 1. Measured the same way up and down.</dd>
+                    <dt>Span</dt><dd>Number of candles between two turning points.</dd>
+                    <dt>Statistics</dt><dd>Averages of the recent swings and spans (moves inside the last 200 candles, at least 10 each way, without the smallest and the largest one). Until there are 10 moves each way they are empty and the band is off.</dd>
+                    <dt>Band (b)</dt><dd>Tolerance: half the average candle amplitude. A new local high may stay below the previous one by this much and still count (same for lows).</dd>
+                    <dt>Giant</dt><dd>A move bigger than average + 2 &times; deviation. After a giant move, the next opposite local low/high is compared with a closer, <b>adjusted reference</b> so the structure does not freeze.</dd>
+                    <dt>Start over</dt><dd>Crypto: after missing candles. Stocks: at every market open. The engine forgets the old structure and builds a new one; values never look back across it.</dd>
+                </dl>
+            </div>
+
+            <div class="gl-card">
+                <h3>Labels and colours on the chart</h3>
+                <dl>
+                    <dt><span class="gl-dot" style="background:#2196F3"></span>QL1 QL2</dt><dd>Quick low, type 1 or 2 (blue dot under the candle).</dd>
+                    <dt><span class="gl-dot" style="background:#FF9800"></span>QH1 QH2</dt><dd>Quick high, type 1 or 2 (orange dot above the candle).</dd>
+                    <dt><span class="gl-dot" style="background:#787b86"></span>...F</dt><dd>False quick extreme. <b>...F=</b> false because exactly equal to the one kept.</dd>
+                    <dt><span class="gl-dot" style="background:#FFD600"></span>PL / PH</dt><dd>Local low (arrow up, under the candle) / local high (arrow down, above).</dd>
+                    <dt>&nbsp; i</dt><dd>Intermediate: put between two local highs (the lowest quick low between them) or between two local lows (the highest quick high).</dd>
+                    <dt>&nbsp; b</dt><dd>Accepted thanks to the band: it did not quite reach the previous one.</dd>
+                    <dt>&nbsp; a</dt><dd>Compared with an adjusted reference (after a giant move).</dd>
+                    <dt><span class="gl-dot" style="background:#FF4081"></span>&nbsp; G</dt><dd>Giant: the move to it was bigger than the giant limit (pink).</dd>
+                    <dt><span class="gl-dot" style="background:#9e9e9e"></span>&nbsp; F</dt><dd>At the end of a pivot label: it became false later, because the quick extreme under it became false (grey).</dd>
+                    <dt>PL=F PH=F</dt><dd>Exactly equal to the previous one: recorded, but not used.</dd>
+                    <dt>Example</dt><dd><b>PHG</b> = local high with a giant move up to it. <b>PLbF</b> = local low accepted inside the band that later became false.</dd>
+                    <dt><span class="gl-dot" style="background:#FFFF00"></span>Zigzag</dt><dd>Yellow line joining the valid local lows and highs.</dd>
+                    <dt>Volume bars</dt><dd>At the bottom: amount traded; green if the candle closed up, red if down.</dd>
+                    <dt><span class="gl-dot" style="background:#2962FF"></span>BUY</dt><dd>Simulated buy at the candle's close. On the tabs with bigger candles the trades are gathered on the candle they happened in: <b>BUY x3</b> = three buys inside it.</dd>
+                    <dt>SELL SL</dt><dd>Stop loss: the price fell just below the latest local low.</dd>
+                    <dt>SELL TP</dt><dd>Take profit: the price rose by 2 &times; the risk (entry minus stop).</dd>
+                    <dt>SELL Struct</dt><dd>A new quick high was found, so it sold at that close. The number in brackets is the profit or loss.</dd>
+                    <dt><span class="gl-dot" style="background:#B388FF"></span>CHECK PART</dt><dd>Where the check part of the period starts (see Simulation).</dd>
+                </dl>
+            </div>
+
+            <div class="gl-card">
+                <h3>Candle box (top left of the chart)</h3>
+                <dl>
+                    <dt>Date and time</dt><dd>When the candle started (UTC). It shows the candle under the mouse, the pinned one, or the newest one.</dd>
+                    <dt>O</dt><dd><b>Open</b>: price at the start of the candle.</dd>
+                    <dt>H</dt><dd><b>High</b>: highest price during the candle.</dd>
+                    <dt>L</dt><dd><b>Low</b>: lowest price during the candle.</dd>
+                    <dt>C</dt><dd><b>Close</b>: price at the end of the candle (green if above the open, red if below).</dd>
+                    <dt>Amplitude</dt><dd>(High - Low) / Low: how wide the candle was, in %.</dd>
+                    <dt>Variation</dt><dd>(Close - Open) / Open: how much it moved, in %; + up, - down.</dd>
+                    <dt>Volume</dt><dd>Amount traded during the candle (coins for crypto, shares for stocks).</dd>
+                    <dt>PINNED</dt><dd>You clicked this candle; click it again to unpin.</dd>
+                    <dt>still forming</dt><dd>The candle has not closed yet. The engine only uses closed candles.</dd>
+                    <dt>valid / false</dt><dd>Whether that local low/high is still part of the structure.</dd>
+                    <dt>direct</dt><dd>It became a local low/high by passing the test itself. <b>intermediate</b>: inserted (see i). <b>start-up</b>: one of the first ones after a start.</dd>
+                    <dt>known</dt><dd>When the engine found it (later than its candle).</dd>
+                    <dt>invalidated</dt><dd>When it became false.</dd>
+                    <dt>beyond / in band of / equal to ref</dt><dd>How it compared with the reference it had to reach; "adjusted, real X" means an adjusted reference was used instead of the real previous one, X.</dd>
+                    <dt>b</dt><dd>Band at that moment.</dd>
+                    <dt>GIANT (limit)</dt><dd>Its move was bigger than that limit; "next ref" is the adjusted reference it created.</dd>
+                    <dt>waiting / confirmed / found</dt><dd>For quick extremes: their state and when they were found.</dd>
+                </dl>
+            </div>
+
+            <div class="gl-card">
+                <h3>Lines under the chart (about the open tab)</h3>
+                <dl>
+                    <dt>up swing A &plusmn; D</dt><dd>Average move up (local low to local high) and how much moves usually differ from it.</dd>
+                    <dt>down swing</dt><dd>The same for moves down.</dd>
+                    <dt>span</dt><dd>Average number of candles those moves took.</dd>
+                    <dt>(N segments)</dt><dd>How many moves the averages used. "Not enough segments yet" means fewer than 10.</dd>
+                    <dt>band b</dt><dd>Current tolerance; "last N candles" is how many candles its average amplitude used. "off" until statistics exist.</dd>
+                    <dt>refs PH / PL</dt><dd>Prices the next local high and local low are compared with.</dd>
+                    <dt>adjusted ref</dt><dd>A closer reference in use after a giant move.</dd>
+                    <dt>settings W, M, K</dt><dd>W = statistics window (candles), M = minimum moves each way, K = giant multiplier.</dd>
+                    <dt>Data</dt><dd>Where the candles come from, which stored candles they are built from, when the engine started (and how many candles before the period it used to warm up), and gaps or market-open restarts.</dd>
+                </dl>
+            </div>
+
+            <div class="gl-card">
+                <h3>Controls</h3>
+                <dl>
+                    <dt>Menu (three lines)</dt><dd>Top left. Opens the list of saved projects; at its bottom are Data sources and What everything means.</dd>
+                    <dt>Project</dt><dd>Everything you set up: the symbol, the period, the charts with their candle sizes, the conditions ticked on each chart and what each chart shows. Type a name next to PROJECT (top of the page, beside the menu) and press <b>Save project</b>. While a saved project is open the button says <b>Update project</b> and replaces the saved one; a different name saves a second project. Projects are files in the folder savedProjects.</dd>
+                    <dt>+ New project</dt><dd>In the menu: starts again with one empty chart.</dd>
+                    <dt>Data sources</dt><dd>In the menu: the Alpaca keys for stocks. The dot is green when they are saved.</dd>
+                    <dt>ALL CHARTS</dt><dd>The part that is the same for every chart. It does not change when you open another tab.</dd>
+                    <dt>Search</dt><dd>Crypto (BTC, ETH, bitcoin...) comes from Binance; stocks (NVDA, NVIDIA, Apple...) from Alpaca. Press Enter or pick from the list.</dd>
+                    <dt>PERIOD</dt><dd>Which day, week, month or year to show, or all time.</dd>
+                    <dt>Price</dt><dd>The latest price.</dd>
+                    <dt>INVEST</dt><dd>Money put into each simulated trade.</dd>
+                    <dt>Simulate Strategy</dt><dd>Runs the simulation with the ticked conditions: buys only, no fees.</dd>
+                    <dt>CHECK LAST %</dt><dd>The last part of the period kept aside to check the conditions (0 = no check part).</dd>
+                    <dt>SHOW</dt><dd>What to draw. It is the same for every chart and is saved with the project.</dd>
+                    <dt>As known at pinned candle</dt><dd>Pin a candle on a chart (click it) and that chart shows only what the engine knew at the candle's close: what a live run would have seen then. Each chart has its own pinned candle.</dd>
+                    <dt>Tabs</dt><dd>Each chart has a tab above the chart area. Only one chart is on screen: click a tab to see its chart. The open tab is blue.</dd>
+                    <dt>+ Add chart</dt><dd>At the end of the tabs. Adds a chart (up to 4) with a smaller candle size, which you can change under CANDLE.</dd>
+                    <dt>SELECTED CHART</dt><dd>The part that belongs to the chart of the open tab. It changes when you open another tab.</dd>
+                    <dt>CANDLE</dt><dd>Candle size of the selected chart: a number and Min, Hour or Day.</dd>
+                    <dt>Conditions</dt><dd>Create and edit conditions, and tick the ones the selected chart must pass.</dd>
+                    <dt>Remove chart</dt><dd>Turns into <b>Yes</b> and <b>No</b>. Yes removes the chart of the open tab, No keeps it. One chart always stays.</dd>
+                    <dt>Recenter Camera</dt><dd>Fits the whole period back on screen.</dd>
+                    <dt>Yes / No under the charts</dt><dd>Before candles are downloaded, the program asks. <b>Yes</b> downloads them and keeps them on this computer (folder savedData), so the same question does not come back. <b>No</b> shows only what is already saved. A chart that is already loaded keeps receiving its newest candles without asking.</dd>
+                </dl>
+            </div>
+
+            <div class="gl-card">
+                <h3>Several charts</h3>
+                <dl>
+                    <dt>Order</dt><dd>The tabs always stand from the biggest candle size (left) to the smallest (right). Changing a candle size moves the tab to its place. Two charts cannot have the same size.</dd>
+                    <dt>Same period</dt><dd>All charts show the same symbol and period; only the candle size differs. Each chart has its own quick extremes, pivots and statistics.</dd>
+                    <dt>A tab</dt><dd>Shows the chart's place from the left, its candle size, its role, and the conditions ticked on it (yellow).</dd>
+                    <dt>Buying</dt><dd>Each time a candle of the right-most chart closes, the charts are checked from left to right. The left chart's ticked conditions must all be true; only then is the next chart checked, and so on. When the last chart agrees too, the buy is made there, at that close.</dd>
+                    <dt>Bigger candles</dt><dd>A chart only uses candles that have closed. While a 1h candle is still forming, the 1h chart answers with the last closed one.</dd>
+                    <dt>Nothing ticked</dt><dd>A chart without ticked conditions lets everything through. If no chart has a ticked condition, nothing is bought.</dd>
+                    <dt>Trades on the charts</dt><dd>BUY and SELL are drawn candle by candle on the right-most tab's chart. On the other tabs they are gathered on the candle they happened in.</dd>
+                    <dt>Selling</dt><dd>Follows the right-most chart: its new quick high, the take profit or the stop loss.</dd>
+                </dl>
+            </div>
+
+            <div class="gl-card">
+                <h3>Simulation results</h3>
+                <dl>
+                    <dt>Trades</dt><dd>Completed buy-and-sell rounds.</dd>
+                    <dt>Win rate</dt><dd>Share of trades that ended with a profit.</dd>
+                    <dt>Total P/L</dt><dd>Total profit (+) or loss (-) in money, with INVEST per trade.</dd>
+                    <dt>Tuning part</dt><dd>The first part of the period. Change your conditions looking only at this line.</dd>
+                    <dt>Check part</dt><dd>The last part (CHECK LAST %). Trust a condition only if this line holds up too: it shows how it does on data it was not adjusted to.</dd>
+                    <dt>Whole period</dt><dd>Both parts together.</dd>
+                    <dt>Open position</dt><dd>A buy not sold by the end of the period; it is not counted.</dd>
+                    <dt>How far the buy check got</dt><dd>How many candles were checked for a buy (only while nothing was bought), how many times each chart agreed, from left to right, and how many buys came out. It shows which chart blocks the most.</dd>
+                    <dt>Fewer than 20 trades</dt><dd>Too few to conclude anything.</dd>
+                </dl>
+            </div>
+
+            <div class="gl-card gl-wide">
+                <h3>Condition values</h3>
+                <dl style="margin-bottom:10px">
+                    <dt>How a value is built</dt><dd>[candle size] [what] [property] [n] &times; [multiplier], for example <b>5m Quick Low Swing %[0] &times; 1</b>:
+                        on 5-minute candles, the swing of the latest quick low.</dd>
+                    <dt>candle size box</dt><dd>The small blue box: which candle size the value is read from (1m, 5m, 1h, 1d...); empty = the candle size of the chart the condition is ticked on. A bigger candle counts only after it has closed.</dd>
+                    <dt>[n]</dt><dd>For a candle: n candles back (0 = the candle that just closed). For quick and local lows/highs: 0 = the latest, 1 = the one before, and so on (false ones are skipped; the latest quick one may still be waiting). Statistics have no [n].</dd>
+                    <dt>&times;</dt><dd>Multiplies the value: 0.7 = 70% of it.</dd>
+                    <dt>Number</dt><dd>A fixed number that you type (only on the right side of a rule).</dd>
+                    <dt>Avg ... (N)</dt><dd>Average of the latest N values: the last N closes, the last N quick lows, the swings of the last N local highs...</dd>
+                    <dt>&gt; &lt; &gt;= &lt;= == !=</dt><dd>Greater, less, greater or equal, less or equal, equal, not equal.</dd>
+                    <dt>AND / OR</dt><dd>The block between two rules. <b>AND</b>: both must be true. <b>OR</b>: one side is enough. AND is done before OR, so <b>A AND B OR C</b> means (A AND B) OR C: the condition is true when A and B are both true, or when C is true. In the list of saved conditions such groups are written in brackets.</dd>
+                    <dt>Missing value</dt><dd>If a value does not exist yet (not enough candles since the start, no quick low yet, statistics still empty), the rule is false and nothing is bought.</dd>
+                </dl>
+                <div class="gl-sub">What (first box)</div>
+                <dl id="gl-what" style="margin-bottom:10px"></dl>
+                <div class="gl-sub">Property (second box)</div>
+                <div id="gl-props" class="gl-cols"></div>
+            </div>
+
+        </div>
+        </div>
+        </div>
+    </div></div>
+
+    <div id="sim-stats-wrapper">
+        <div id="sim-stats">
+            <table>
+                <tr><th></th><th>Trades</th><th>Win rate</th><th>Total P/L</th></tr>
+                <tr id="row-tune"><td id="lbl-tune">Tuning part</td><td class="stat-value neutral" id="tune-trades">0</td><td class="stat-value neutral" id="tune-winrate">0%</td><td class="stat-value neutral" id="tune-profit">$0.00</td></tr>
+                <tr id="row-check"><td id="lbl-check">Check part</td><td class="stat-value neutral" id="check-trades">0</td><td class="stat-value neutral" id="check-winrate">0%</td><td class="stat-value neutral" id="check-profit">$0.00</td></tr>
+                <tr class="total"><td>Whole period</td><td class="stat-value neutral" id="sim-trades">0</td><td class="stat-value neutral" id="sim-winrate">0%</td><td class="stat-value neutral" id="sim-profit">$0.00</td></tr>
+            </table>
+        </div>
+        <div class="sim-subtitle" id="sim-subtitle"></div>
+        <div class="sim-note" id="sim-funnel"></div>
+        <div class="sim-note" id="sim-note"></div>
+    </div>
+
+    <div id="chart-panel">
+        <div id="tab-bar"><button id="add-chart-btn" class="panel-toggle" title="Adds one more chart with its own candle size">+ Add chart</button></div>
+        <div id="charts-row"></div>
+    </div>
+
+    <div id="download-bar">
+        <span id="download-text"></span>
+        <button id="download-yes">Yes</button>
+        <button id="download-no">No</button>
+    </div>
+    <div id="error-log"></div>
+    <div id="engine-line"></div>
+
+    <script>
+        const priceDisplay = document.getElementById('price-display');
+        const tickerInput = document.getElementById('ticker-input');
+        const autocompleteList = document.getElementById('autocomplete-list');
+        const errorLog = document.getElementById('error-log');
+        const engineLine = document.getElementById('engine-line');
+        const chartsRow = document.getElementById('charts-row');
+        const tabBar = document.getElementById('tab-bar');
+
+        const periodType = document.getElementById('period-type');
+        const periodValDay = document.getElementById('period-val-day');
+        const periodValWeek = document.getElementById('period-val-week');
+        const periodValMonth = document.getElementById('period-val-month');
+        const periodValYear = document.getElementById('period-val-year');
+
+        const candleNum = document.getElementById('candle-num');
+        const candleUnit = document.getElementById('candle-unit');
+        const selName = document.getElementById('sel-name');
+        const selNote = document.getElementById('sel-note');
+        const builderToggle = document.getElementById('builder-toggle');
+        const addChartBtn = document.getElementById('add-chart-btn');
+        const removeChartBtn = document.getElementById('remove-chart-btn');
+
+        const simBtn = document.getElementById('sim-btn');
+        const simStatsWrapper = document.getElementById('sim-stats-wrapper');
+        const simSubtitle = document.getElementById('sim-subtitle');
+        const simFunnel = document.getElementById('sim-funnel');
+        const simNote = document.getElementById('sim-note');
+        const investInput = document.getElementById('invest-amount');
+        const checkPctInput = document.getElementById('check-pct');
+
+        const UNIT_SECONDS = { m: 60, h: 3600, d: 86400 };
+        const MAX_CHARTS = 4;
+        const DEFAULT_LAYERS = { zigzag: true, pivots: true, falsePivots: false, quick: false, falseQuick: false, volume: true, asof: false };
+        const DEFAULT_CHART = { num: 5, unit: 'd' };
+
+        let currentSymbol = "BINANCE:BTCUSDC";
+        let currentLabel = "BTCUSDC";
+        let searchTimeout = null;
+
+        let isSimulating = false;
+        let simInfo = null;              // simulation part of the last full answer
+        let dataVersion = '';
+        let dataKey = '';
+        let pauseAutoRefresh = false;
+        let retryTimer = null;
+        let chartLibraryOk = true;
+
+        // The charts, always kept from the biggest candle size (left) to the smallest (right)
+        const views = [];
+        let selected = null;
+        // SHOW (in ALL CHARTS): what is drawn, the same for every chart
+        const showLayers = Object.assign({}, DEFAULT_LAYERS);
+
+        tickerInput.value = currentLabel;
+
+        const fpDay = flatpickr("#period-val-day", { dateFormat: "d/m/y", defaultDate: "today", onChange: () => switchAsset() });
+        const fpWeek = flatpickr("#period-val-week", { dateFormat: "d/m/y", defaultDate: "today", onChange: () => switchAsset() });
+        const fpMonth = flatpickr("#period-val-month", { dateFormat: "m/y", defaultDate: "today", onChange: () => switchAsset() });
+        periodValYear.value = new Date().getFullYear();
+
+        function updatePeriodInputs() {
+            periodValDay.style.display = 'none';
+            periodValWeek.style.display = 'none';
+            periodValMonth.style.display = 'none';
+            periodValYear.style.display = 'none';
+
+            const v = periodType.value;
+            if (v === 'day') periodValDay.style.display = 'inline-block';
+            else if (v === 'week') periodValWeek.style.display = 'inline-block';
+            else if (v === 'month') periodValMonth.style.display = 'inline-block';
+            else if (v === 'year') periodValYear.style.display = 'inline-block';
+        }
+
+        // ------------------------------------------------------------------
+        // Formatting helpers
+        // ------------------------------------------------------------------
+        function fmtPrice(p) {
+            if (p === null || p === undefined) return '-';
+            return p.toLocaleString(undefined, { minimumFractionDigits: 2, maximumFractionDigits: Math.abs(p) < 10 ? 6 : 4 });
+        }
+        function fmtPct(x, signed) {
+            if (x === null || x === undefined) return '-';
+            return (signed && x > 0 ? '+' : '') + x.toFixed(2) + '%';
+        }
+        function fmtMoney(x) { return (x >= 0 ? '+' : '-') + '$' + Math.abs(x).toFixed(2); }
+        function escapeHtml(s) { return String(s).replace(/[&<>"']/g, ch => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' }[ch])); }
+        function showError(text) { errorLog.innerHTML = `<span style="color:#ff5252">${escapeHtml(text)}</span>`; }
+
+        // ------------------------------------------------------------------
+        // What was known at a given moment (the registries keep every date)
+        // ------------------------------------------------------------------
+        function extStatusAt(x, T) {
+            if (x.av === null || x.av > T) return null;
+            if (x.st !== 'pending' && x.stt !== null && x.stt <= T) return x.st;
+            return 'pending';
+        }
+        function extLabel(x, status) { return x.k + x.ty + (status === 'false' ? ('F' + (x.eq ? '=' : '')) : ''); }
+        function pivValidAt(p, T) { return !p.eqf && p.acc <= T && (p.inv === null || p.inv > T); }
+        const ORIGIN_TEXT = { direct: 'direct', intermediate: 'intermediate', init: 'start-up', equal: 'equal' };
+        function pivLabel(p, valid) {
+            if (p.eqf) return p.k + '=F';
+            return p.k + (p.org === 'intermediate' ? 'i' : '') + (p.rel === 'band' ? 'b' : '') + (p.adj ? 'a' : '') + (p.giant ? 'G' : '') + (valid ? '' : 'F');
+        }
+
+        // ------------------------------------------------------------------
+        // One chart: its candle size, its ticked conditions, what it shows, its camera
+        // ------------------------------------------------------------------
+        class ChartView {
+            constructor(num, unit, conds) {
+                this.num = num;
+                this.unit = unit;
+                this.conds = new Set(conds || []);          // names of the conditions ticked on this chart
+
+                this.chart = null;
+                this.candlestickSeries = null;
+                this.volumeSeries = null;
+                this.zigzagSeries = null;
+                this.markersPlugin = null;
+
+                this.data = [];                 // candles on screen: {time, open, high, low, close, volume}
+                this.timeToIdx = new Map();
+                this.info = null;               // this chart's part of the last full answer (extremes, pivots...)
+                this.byTime = new Map();        // candle time -> {ext: [], piv: []}
+                this.formingShown = null;
+                this.pinnedTime = null;
+                this.hoverTime = null;
+
+                this.globalMinPrice = 0;
+                this.globalMaxPrice = 0;
+                this.maxLogical = 0;
+                this.isResettingZoom = false;
+                this.needsReset = true;
+                this.resetTimer = null;
+                this.isClamping = false;
+                this.cameraVersion = 0;
+                this.userMoved = false;         // the camera was dragged or zoomed since the last Recenter
+                this.dragging = false;
+                this.visible = false;           // only the chart of the open tab is on screen
+                this.dirty = false;             // new data came while hidden: draw it when the tab opens
+
+                this.buildDom();
+            }
+
+            get layers() { return showLayers; }          // SHOW is shared by all charts
+            get step() { return this.num * UNIT_SECONDS[this.unit]; }
+            get tf() { return this.num + this.unit; }
+
+            fmtTime(ts) {
+                if (ts === null || ts === undefined) return '-';
+                const s = new Date(ts * 1000).toISOString();
+                return this.unit === 'd' ? s.slice(0, 10) : s.slice(0, 16).replace('T', ' ');
+            }
+
+            buildDom() {
+                this.box = document.createElement('div');
+                this.box.className = 'chart-box';
+                this.box.style.display = 'none';
+                this.box.innerHTML = '<div class="chart-area"></div><div class="legend"></div>' +
+                    '<button class="recenter-btn">&#8982; Recenter Camera</button>';
+                this.area = this.box.querySelector('.chart-area');
+                this.legend = this.box.querySelector('.legend');
+                this.recenterBtn = this.box.querySelector('.recenter-btn');
+                chartsRow.appendChild(this.box);
+
+                // its tab: a click opens this chart
+                this.tab = document.createElement('button');
+                this.tab.className = 'chart-tab';
+                this.tab.innerHTML = '<span class="ch-pos"></span><span class="ch-tf"></span><span class="ch-role"></span><span class="ch-conds"></span>';
+                this.tab.addEventListener('click', () => selectView(this));
+                tabBar.insertBefore(this.tab, addChartBtn);
+
+                this.recenterBtn.addEventListener('click', () => this.resetCamera());
+                this.area.addEventListener('mousedown', () => { this.dragging = true; });
+                this.area.addEventListener('mousemove', () => { if (this.dragging) this.userMoved = true; });
+                this.area.addEventListener('touchmove', () => { this.userMoved = true; this.checkCameraBounds(); });
+                this.area.addEventListener('touchend', () => this.checkCameraBounds());
+                this.area.addEventListener('wheel', (event) => this.onWheel(event), { passive: false });
+            }
+
+            buildChart() {
+                try {
+                    this.chart = LightweightCharts.createChart(this.area, {
+                        width: this.area.offsetWidth,
+                        height: this.area.offsetHeight,
+                        hoveredSeriesOnTop: false,
+                        layout: { background: { type: 'solid', color: '#131722' }, textColor: '#d1d4dc', },
+                        grid: { vertLines: { color: '#2B2B43' }, horzLines: { color: '#2B2B43' }, },
+                        crosshair: { mode: 0 },
+                        rightPriceScale: { autoScale: false, },
+                        timeScale: { timeVisible: true, secondsVisible: false, },
+                        handleScroll: { mouseWheel: false, pressedMouseMove: true, horzTouchDrag: true, vertTouchDrag: true },
+                        handleScale: {
+                            axisPressedMouseMove: { price: false, time: false },
+                            axisDoubleClickReset: { price: false, time: false },
+                            mouseWheel: false,
+                            pinch: false
+                        }
+                    });
+
+                    // Volume sits at the bottom of the same pane on its own scale, behind the candles
+                    this.volumeSeries = this.chart.addSeries(LightweightCharts.HistogramSeries, {
+                        priceScaleId: 'vol', priceFormat: { type: 'volume' },
+                        lastValueVisible: false, priceLineVisible: false, visible: this.layers.volume
+                    });
+                    this.chart.priceScale('vol').applyOptions({ scaleMargins: { top: 0.82, bottom: 0 } });
+
+                    this.candlestickSeries = this.chart.addSeries(LightweightCharts.CandlestickSeries, {
+                        upColor: '#26a69a', downColor: '#ef5350', borderVisible: false,
+                        wickUpColor: '#26a69a', wickDownColor: '#ef5350',
+                    });
+
+                    this.zigzagSeries = this.chart.addSeries(LightweightCharts.LineSeries, {
+                        color: '#FFFF00', lineWidth: 3, crosshairMarkerVisible: false, lastValueVisible: false, priceLineVisible: false
+                    });
+
+                    if (typeof LightweightCharts.createSeriesMarkers === 'function') {
+                        this.markersPlugin = LightweightCharts.createSeriesMarkers(this.candlestickSeries, []);
+                    }
+
+                    this.chart.timeScale().subscribeVisibleLogicalRangeChange(() => {
+                        // the button is offered once the camera was really moved (not when a new candle shifts the view)
+                        if (!this.isResettingZoom && this.data.length > 0 && this.userMoved) this.recenterBtn.style.display = "block";
+                        this.checkCameraBounds();
+                    });
+
+                    this.chart.subscribeCrosshairMove(param => {
+                        this.hoverTime = (param && param.time !== undefined && param.point) ? param.time : null;
+                        this.renderLegend();
+                    });
+                    this.chart.subscribeClick(param => {
+                        if (!param || param.time === undefined) return;
+                        this.pinnedTime = (this.pinnedTime === param.time) ? null : param.time;
+                        this.renderLegend();
+                        if (this.layers.asof) this.rebuildOverlays();
+                    });
+
+                    // the chart follows the size of its box (window resized, a chart added or removed)
+                    this.resizeObserver = new ResizeObserver(() => {
+                        if (!this.chart || !this.area.offsetWidth) return;
+                        this.box.classList.toggle('narrow', this.area.offsetWidth < 560);
+                        this.chart.resize(this.area.offsetWidth, this.area.offsetHeight);
+                        if (!this.userMoved && this.data.length) this.resetCamera();   // still fitted: fit the new width too
+                    });
+                    this.resizeObserver.observe(this.area);
+                } catch (e) {
+                    showError('Chart Library Error: ' + e.message);
+                    chartLibraryOk = false;
+                    pauseAutoRefresh = true;
+                }
+            }
+
+            destroy() {
+                clearTimeout(this.resetTimer);
+                if (this.resizeObserver) this.resizeObserver.disconnect();
+                try { if (this.chart) this.chart.remove(); } catch (e) { /* ignore */ }
+                this.chart = null;
+                this.box.remove();
+                this.tab.remove();
+            }
+
+            // the tab is opened: the chart is made the first time it is seen, and drawn if new data came meanwhile
+            show() {
+                this.visible = true;
+                this.box.style.display = '';
+                if (!this.chart) {
+                    this.buildChart();
+                    if (!this.chart) return;
+                }
+                this.volumeSeries.applyOptions({ visible: showLayers.volume });     // SHOW may have changed meanwhile
+                if (this.dirty) this.draw();
+                else { this.rebuildOverlays(); this.renderLegend(); }
+            }
+
+            hide() {
+                this.visible = false;
+                this.hoverTime = null;
+                this.dragging = false;
+                this.box.style.display = 'none';
+            }
+
+            // ---- camera ----
+            applyOverlays(zigzagPoints, markers) {
+                const ts = this.chart.timeScale();
+                const pScale = this.chart.priceScale('right');
+                const savedX = ts.getVisibleLogicalRange();
+                const savedY = pScale.getVisibleRange();
+                const versionAtStart = this.cameraVersion;
+
+                this.isClamping = true;
+                if (this.zigzagSeries) this.zigzagSeries.setData(zigzagPoints);
+                this.setMarkersSafe(markers);
+
+                const restore = () => {
+                    if (versionAtStart !== this.cameraVersion || !this.chart) return;
+                    if (savedX) ts.setVisibleLogicalRange(savedX);
+                    if (savedY) pScale.setVisibleRange(savedY);
+                };
+
+                restore();
+                requestAnimationFrame(() => {
+                    restore();
+                    requestAnimationFrame(() => { restore(); this.isClamping = false; });
+                });
+            }
+
+            setMarkersSafe(markers) {
+                if (this.markersPlugin) this.markersPlugin.setMarkers(markers);
+                else if (this.candlestickSeries && typeof this.candlestickSeries.setMarkers === 'function') this.candlestickSeries.setMarkers(markers);
+            }
+
+            checkCameraBounds() {
+                if (!this.chart || !this.visible || this.isResettingZoom || !this.data.length || this.isClamping) return;
+
+                const paddingX = 10;
+                let pricePadding = (this.globalMaxPrice - this.globalMinPrice) * 0.1;
+                if (pricePadding === 0) pricePadding = this.globalMaxPrice * 0.01;
+                const maxAllowedPrice = this.globalMaxPrice + pricePadding;
+                const minAllowedPrice = this.globalMinPrice - pricePadding;
+                const EPS_X = 0.05;
+                const EPS_Y = (maxAllowedPrice - minAllowedPrice) * 0.0005;
+
+                const tScale = this.chart.timeScale();
+                const tRange = tScale.getVisibleLogicalRange();
+                let xChanged = false, newXFrom = 0, newXTo = 0;
+                if (tRange) {
+                    const minX = -paddingX, maxX = this.maxLogical + paddingX;
+                    const xSpan = tRange.to - tRange.from;
+                    newXFrom = tRange.from; newXTo = tRange.to;
+                    if (xSpan >= (maxX - minX) - EPS_X) {
+                        if (Math.abs(tRange.from - minX) > EPS_X || Math.abs(tRange.to - maxX) > EPS_X) {
+                            newXFrom = minX; newXTo = maxX; xChanged = true;
+                        }
+                    } else if (tRange.from < minX - EPS_X) {
+                        newXFrom = minX; newXTo = minX + xSpan; xChanged = true;
+                    } else if (tRange.to > maxX + EPS_X) {
+                        newXTo = maxX; newXFrom = maxX - xSpan; xChanged = true;
+                    }
+                }
+
+                const pScale = this.chart.priceScale('right');
+                const pRange = pScale.getVisibleRange();
+                let yChanged = false, newYFrom = 0, newYTo = 0;
+                if (pRange) {
+                    const ySpan = pRange.to - pRange.from;
+                    newYFrom = pRange.from; newYTo = pRange.to;
+                    if (ySpan >= (maxAllowedPrice - minAllowedPrice) - EPS_Y) {
+                        if (Math.abs(pRange.from - minAllowedPrice) > EPS_Y || Math.abs(pRange.to - maxAllowedPrice) > EPS_Y) {
+                            newYFrom = minAllowedPrice; newYTo = maxAllowedPrice; yChanged = true;
+                        }
+                    } else if (pRange.from < minAllowedPrice - EPS_Y) {
+                        newYFrom = minAllowedPrice; newYTo = minAllowedPrice + ySpan; yChanged = true;
+                    } else if (pRange.to > maxAllowedPrice + EPS_Y) {
+                        newYTo = maxAllowedPrice; newYFrom = maxAllowedPrice - ySpan; yChanged = true;
+                    }
+                }
+
+                if (!xChanged && !yChanged) return;
+
+                this.isClamping = true;
+                try {
+                    if (xChanged) tScale.setVisibleLogicalRange({ from: newXFrom, to: newXTo });
+                    if (yChanged) pScale.setVisibleRange({ from: newYFrom, to: newYTo });
+                } finally {
+                    requestAnimationFrame(() => { this.isClamping = false; });
+                }
+            }
+
+            onWheel(event) {
+                event.preventDefault();
+                if (!this.chart || !this.data.length || this.isClamping) return;
+                if (event.buttons !== 0) return;
+
+                this.userMoved = true;
+                const zoomIn = event.deltaY < 0;
+                const zoomFactor = zoomIn ? 0.90 : 1.10;
+
+                const paddingX = 10;
+                let pricePadding = (this.globalMaxPrice - this.globalMinPrice) * 0.1;
+                if (pricePadding === 0) pricePadding = this.globalMaxPrice * 0.01;
+                const maxAllowedPrice = this.globalMaxPrice + pricePadding;
+                const minAllowedPrice = this.globalMinPrice - pricePadding;
+                const maxLogical = this.maxLogical;
+
+                if (zoomIn) {
+                    const tr = this.chart.timeScale().getVisibleLogicalRange();
+                    const pr = this.chart.priceScale('right').getVisibleRange();
+                    const minYSpan = (maxAllowedPrice - minAllowedPrice) * 0.005;
+                    if (tr && (tr.to - tr.from) * zoomFactor < 10) return;
+                    if (pr && Math.abs(pr.to - pr.from) * zoomFactor < minYSpan) return;
+                }
+
+                const timeScale = this.chart.timeScale();
+                const timeRange = timeScale.getVisibleLogicalRange();
+                if (timeRange) {
+                    const timeCenter = (timeRange.to + timeRange.from) / 2;
+                    let newTimeSpan = (timeRange.to - timeRange.from) * zoomFactor;
+
+                    if (newTimeSpan > maxLogical + (paddingX * 2)) newTimeSpan = maxLogical + (paddingX * 2);
+                    if (newTimeSpan < 10) newTimeSpan = 10;
+
+                    let newFrom = timeCenter - newTimeSpan / 2;
+                    let newTo = timeCenter + newTimeSpan / 2;
+
+                    if (newFrom < -paddingX) { newFrom = -paddingX; newTo = newFrom + newTimeSpan; }
+                    if (newTo > maxLogical + paddingX) { newTo = maxLogical + paddingX; newFrom = newTo - newTimeSpan; }
+
+                    timeScale.setVisibleLogicalRange({ from: newFrom, to: newTo });
+                }
+
+                const priceScale = this.chart.priceScale('right');
+                const priceRange = priceScale.getVisibleRange();
+                if (priceRange) {
+                    const priceCenter = (priceRange.to + priceRange.from) / 2;
+                    let newPriceSpan = Math.abs(priceRange.to - priceRange.from) * zoomFactor;
+
+                    const maxAllowedSpan = maxAllowedPrice - minAllowedPrice;
+                    if (newPriceSpan > maxAllowedSpan) newPriceSpan = maxAllowedSpan;
+                    if (newPriceSpan < maxAllowedSpan * 0.005) newPriceSpan = maxAllowedSpan * 0.005;
+
+                    let newFrom = priceCenter - newPriceSpan / 2;
+                    let newTo = priceCenter + newPriceSpan / 2;
+
+                    if (newTo > maxAllowedPrice) { newTo = maxAllowedPrice; newFrom = newTo - newPriceSpan; }
+                    if (newFrom < minAllowedPrice) { newFrom = minAllowedPrice; newTo = newFrom + newPriceSpan; }
+
+                    priceScale.setVisibleRange({ from: newFrom, to: newTo });
+                }
+            }
+
+            resetCamera() {
+                if (!this.chart || !this.data.length) return;
+
+                this.cameraVersion++;
+                this.isResettingZoom = true;
+                this.userMoved = false;
+                clearTimeout(this.resetTimer);
+                this.recenterBtn.style.display = "none";
+
+                let pad = (this.globalMaxPrice - this.globalMinPrice) * 0.05;
+                if (pad === 0) pad = this.globalMaxPrice * 0.01;
+
+                this.chart.priceScale('right').setAutoScale(false);
+                this.chart.timeScale().fitContent();
+                this.chart.priceScale('right').setVisibleRange({
+                    from: this.globalMinPrice - pad,
+                    to: this.globalMaxPrice + pad
+                });
+
+                this.resetTimer = setTimeout(() => {
+                    this.isResettingZoom = false;
+                    this.recenterBtn.style.display = "none";
+                }, 200);
+            }
+
+            // ---- what is drawn ----
+            asOfTime() { return (this.layers.asof && this.pinnedTime !== null) ? this.pinnedTime : Infinity; }
+
+            // the candle of this chart that contains a moment (used to show trades made on another chart)
+            candleTimeAt(ts) {
+                const d = this.data;
+                let lo = 0, hi = d.length - 1, found = -1;
+                while (lo <= hi) {
+                    const mid = (lo + hi) >> 1;
+                    if (d[mid].time <= ts) { found = mid; lo = mid + 1; } else hi = mid - 1;
+                }
+                const f = this.formingShown;
+                if (f && ts >= f.time && ts < f.time + this.step) return f.time;      // inside the candle still forming
+                if (found < 0 || ts >= d[found].time + this.step) return null;
+                return d[found].time;
+            }
+
+            buildAlignedZigzag(pivots) {
+                // pivots: valid pivots, any order. The line is drawn per session and never across a gap.
+                const data = this.data;
+                const out = new Array(data.length);
+                for (let i = 0; i < data.length; i++) out[i] = { time: data[i].time };
+                const groups = new Map();
+                for (const p of pivots) {
+                    const idx = this.timeToIdx.get(p.t);
+                    if (idx === undefined) continue;
+                    if (!groups.has(p.sess)) groups.set(p.sess, []);
+                    groups.get(p.sess).push({ idx: idx, price: p.p, o: p.o });
+                }
+                groups.forEach(pts => {
+                    pts.sort((a, b) => a.o - b.o);
+                    const clean = [];
+                    for (const p of pts) {
+                        if (clean.length && clean[clean.length - 1].idx === p.idx) clean[clean.length - 1] = p;
+                        else clean.push(p);
+                    }
+                    if (clean.length === 1) out[clean[0].idx] = { time: data[clean[0].idx].time, value: clean[0].price };
+                    for (let k = 0; k < clean.length - 1; k++) {
+                        const a = clean[k], b = clean[k + 1];
+                        const span = b.idx - a.idx;
+                        if (span <= 0) continue;
+                        for (let i = a.idx; i <= b.idx; i++) {
+                            const v = a.price + (b.price - a.price) * ((i - a.idx) / span);
+                            out[i] = { time: data[i].time, value: v };
+                        }
+                    }
+                });
+                return out;
+            }
+
+            rebuildOverlays() {
+                if (!this.chart || !this.visible) { if (this.data.length) this.dirty = true; return; }
+                if (!this.info || !this.data.length) {
+                    if (this.zigzagSeries) this.zigzagSeries.setData([]);
+                    this.setMarkersSafe([]);
+                    return;
+                }
+                const layers = this.layers;
+                const T = this.asOfTime();
+                const markers = [];
+
+                if (layers.quick || layers.falseQuick) {
+                    for (const x of this.info.extremes) {
+                        const st = extStatusAt(x, T);
+                        if (st === null) continue;
+                        const isFalse = st === 'false';
+                        if (isFalse ? !layers.falseQuick : !layers.quick) continue;
+                        const low = x.k === 'QL';
+                        markers.push({
+                            time: x.t, position: low ? 'belowBar' : 'aboveBar', shape: 'circle', size: 0.6,
+                            color: isFalse ? '#787b86' : (low ? '#2196F3' : '#FF9800'), text: extLabel(x, st)
+                        });
+                    }
+                }
+
+                const validPivots = [];
+                for (const p of this.info.pivots) {
+                    if (p.acc > T) continue;
+                    const valid = pivValidAt(p, T);
+                    if (valid) validPivots.push(p);
+                    if (valid ? !layers.pivots : !layers.falsePivots) continue;
+                    const low = p.k === 'PL';
+                    markers.push({
+                        time: p.t, position: low ? 'belowBar' : 'aboveBar', shape: low ? 'arrowUp' : 'arrowDown',
+                        color: valid ? (p.giant ? '#FF4081' : '#FFD600') : '#9e9e9e', text: pivLabel(p, valid)
+                    });
+                }
+
+                const sim = simInfo;
+                if (isSimulating && sim) {
+                    if (this === views[views.length - 1]) {
+                        // the chart the trades are made on: every trade, at its own candle
+                        for (const t of sim.trades) {
+                            if (t.entry_ts > T) continue;
+                            if (this.timeToIdx.has(t.entry_ts)) markers.push({ time: t.entry_ts, position: 'belowBar', color: '#2962FF', shape: 'arrowUp', text: 'BUY' });
+                            if (t.exit_ts <= T && this.timeToIdx.has(t.exit_ts)) {
+                                markers.push({
+                                    time: t.exit_ts, position: 'aboveBar', color: t.pnl >= 0 ? '#26a69a' : '#ef5350', shape: 'arrowDown',
+                                    text: `SELL ${t.reason} (${t.pnl >= 0 ? '+' : ''}$${t.pnl.toFixed(2)})`
+                                });
+                            }
+                        }
+                        if (sim.open && sim.open.entry_ts <= T && this.timeToIdx.has(sim.open.entry_ts)) {
+                            markers.push({ time: sim.open.entry_ts, position: 'belowBar', color: '#2962FF', shape: 'arrowUp', text: 'BUY (open)' });
+                        }
+                        if (sim.split_ts !== null && this.timeToIdx.has(sim.split_ts)) {
+                            markers.push({ time: sim.split_ts, position: 'aboveBar', color: '#B388FF', shape: 'square', text: 'CHECK PART STARTS' });
+                        }
+                    } else {
+                        // a bigger chart: the same trades, gathered on the candle they happened in
+                        const Tend = T === Infinity ? Infinity : T + this.step;
+                        const buys = new Map(), sells = new Map();
+                        const addBuy = ts => { const c = this.candleTimeAt(ts); if (c !== null) buys.set(c, (buys.get(c) || 0) + 1); };
+                        for (const t of sim.trades) {
+                            if (t.entry_ts >= Tend) continue;
+                            addBuy(t.entry_ts);
+                            if (t.exit_ts < Tend) {
+                                const c = this.candleTimeAt(t.exit_ts);
+                                if (c !== null) { const s = sells.get(c) || { n: 0, pnl: 0 }; s.n++; s.pnl += t.pnl; sells.set(c, s); }
+                            }
+                        }
+                        if (sim.open && sim.open.entry_ts < Tend) addBuy(sim.open.entry_ts);
+                        buys.forEach((n, time) => markers.push({ time: time, position: 'belowBar', color: '#2962FF', shape: 'arrowUp', text: n > 1 ? 'BUY x' + n : 'BUY' }));
+                        sells.forEach((s, time) => markers.push({
+                            time: time, position: 'aboveBar', color: s.pnl >= 0 ? '#26a69a' : '#ef5350', shape: 'arrowDown',
+                            text: (s.n > 1 ? 'SELL x' + s.n : 'SELL') + ` (${s.pnl >= 0 ? '+' : ''}$${s.pnl.toFixed(2)})`
+                        }));
+                        if (sim.split_ts !== null) {
+                            const c = this.candleTimeAt(sim.split_ts);
+                            if (c !== null) markers.push({ time: c, position: 'aboveBar', color: '#B388FF', shape: 'square', text: 'CHECK PART STARTS' });
+                        }
+                    }
+                }
+
+                // Markers must be sorted by time, otherwise the chart plugin crashes
+                markers.sort((a, b) => a.time - b.time);
+
+                const zz = layers.zigzag ? this.buildAlignedZigzag(validPivots) : [];
+                this.applyOverlays(zz, markers);
+            }
+
+            // ---- candle info box ----
+            renderLegend() {
+                const legend = this.legend, data = this.data, formingShown = this.formingShown, pinnedTime = this.pinnedTime;
+                if (!data.length) { legend.style.display = 'none'; return; }
+                let time = this.hoverTime !== null ? this.hoverTime : (pinnedTime !== null ? pinnedTime :
+                    (formingShown ? formingShown.time : data[data.length - 1].time));
+                let c = null;
+                const idx = this.timeToIdx.get(time);
+                if (idx !== undefined) c = data[idx];
+                else if (formingShown && formingShown.time === time) c = formingShown;
+                if (!c) { c = data[data.length - 1]; time = c.time; }
+
+                const amp = (c.high - c.low) / c.low * 100;
+                const vr = (c.close - c.open) / c.open * 100;
+                const cls = c.close >= c.open ? 'up' : 'down';
+                let html = `<div><span class="lg-head">${this.fmtTime(time)} UTC</span>` +
+                    (pinnedTime === time ? ' <span class="lg-pin">PINNED</span>' : '') +
+                    (formingShown && formingShown.time === time ? ' <span class="lg-head">(still forming)</span>' : '') + `</div>` +
+                    `<div><span class="lg-k">O</span> ${fmtPrice(c.open)} &nbsp;<span class="lg-k">H</span> ${fmtPrice(c.high)} &nbsp;<span class="lg-k">L</span> ${fmtPrice(c.low)} &nbsp;<span class="lg-k">C</span> <span class="${cls}">${fmtPrice(c.close)}</span></div>` +
+                    `<div><span class="lg-k">Amplitude</span> ${fmtPct(amp)} &nbsp;<span class="lg-k">Variation</span> <span class="${cls}">${fmtPct(vr, true)}</span> &nbsp;<span class="lg-k">Volume</span> ${c.volume.toLocaleString(undefined, { maximumFractionDigits: 3 })}</div>`;
+
+                const info = this.byTime.get(time);
+                if (info) {
+                    const T = this.asOfTime();
+                    for (const p of info.piv) {
+                        if (p.acc > T) continue;
+                        const valid = pivValidAt(p, T);
+                        let d = `<span class="lg-tag${valid ? '' : ' f'}">${pivLabel(p, valid)}</span> ${fmtPrice(p.p)} <span class="lg-k">${p.eqf ? 'equal and false' : (valid ? 'valid' : 'false')}, ${ORIGIN_TEXT[p.org] || p.org}, known ${this.fmtTime(p.acc)}`;
+                        if (!p.eqf && p.inv !== null && p.inv <= T) d += `, invalidated ${this.fmtTime(p.inv)}`;
+                        if (p.sw !== null) d += `, swing ${fmtPct(p.sw)} span ${p.sp}`;
+                        if (p.rel) d += `, ${p.rel === 'break' ? 'beyond' : (p.rel === 'band' ? 'in band of' : 'equal to')} ref ${fmtPrice(p.re)}${p.adj ? ' (adjusted, real ' + fmtPrice(p.rr) + ')' : ''}`;
+                        if (p.bav) d += `, b ${fmtPct(p.b)}`;
+                        if (p.giant) d += `, GIANT (limit ${fmtPct(p.U)})` + (p.ctx !== null ? ` -> next ref ${fmtPrice(p.ctx)}` : '');
+                        html += `<div>${d}</span></div>`;
+                    }
+                    for (const x of info.ext) {
+                        const st = extStatusAt(x, T);
+                        if (st === null) continue;
+                        let d = `<span class="lg-tag ${st === 'false' ? 'f' : 'q'}">${extLabel(x, st)}</span> ${fmtPrice(x.p)} <span class="lg-k">${st === 'false' ? (x.eq ? 'false (equal)' : 'false') : (st === 'pending' ? 'waiting' : 'confirmed')}, found ${this.fmtTime(x.det)}`;
+                        if (x.sw !== null && st !== 'false') d += `, swing ${fmtPct(x.sw)} span ${x.sp}`;
+                        html += `<div>${d}</span></div>`;
+                    }
+                }
+                if (this.layers.asof && pinnedTime === null) html += `<div class="lg-pin">Click a candle to pin the moment to look back at.</div>`;
+                legend.innerHTML = html;
+                legend.style.display = 'block';
+            }
+
+            // its tab: place from the left, candle size, role, ticked conditions
+            updateTab() {
+                const i = views.indexOf(this), n = views.length;
+                const pos = this.tab.querySelector('.ch-pos');
+                pos.textContent = i + 1;
+                pos.style.display = n > 1 ? '' : 'none';
+                this.tab.querySelector('.ch-tf').textContent = this.tf;
+                let role = '';
+                if (n > 1) role = i === 0 ? 'checked first' : (i === n - 1 ? 'checked last, buys here' : 'checked next');
+                this.tab.querySelector('.ch-role').textContent = role;
+                const names = [...this.conds].sort();
+                const c = this.tab.querySelector('.ch-conds');
+                c.textContent = names.length ? names.join(' + ') : 'no condition ticked';
+                c.className = 'ch-conds' + (names.length ? '' : ' none');
+                this.tab.title = this.tf + ' chart. ' + (names.length ? 'Conditions ticked on it: ' + names.join(', ') : 'No condition is ticked on it, so it lets everything through.');
+                this.tab.classList.toggle('selected', this === selected);
+            }
+
+            clear() {
+                if (this.candlestickSeries) this.candlestickSeries.setData([]);
+                if (this.volumeSeries) this.volumeSeries.setData([]);
+                if (this.zigzagSeries) this.zigzagSeries.setData([]);
+                this.setMarkersSafe([]);
+                this.dirty = false;
+                this.data = [];
+                this.timeToIdx = new Map();
+                this.byTime = new Map();
+                this.info = null;
+                this.formingShown = null;
+                this.pinnedTime = null;
+                this.legend.style.display = 'none';
+                this.recenterBtn.style.display = 'none';
+            }
+
+            // rc: this chart's part of the server's answer; f: its candle still forming (or null)
+            setData(rc, f) {
+                const data = rc.candles.map(c => ({ time: c[0], open: c[1], high: c[2], low: c[3], close: c[4], volume: c[5] }));
+                if (data.length === 0) return;
+
+                this.info = rc;
+                this.data = data;
+                this.formingShown = null;
+                this.timeToIdx = new Map();
+                for (let i = 0; i < data.length; i++) this.timeToIdx.set(data[i].time, i);
+                this.byTime = new Map();
+                const slot = t => { if (!this.byTime.has(t)) this.byTime.set(t, { ext: [], piv: [] }); return this.byTime.get(t); };
+                for (const x of rc.extremes) slot(x.t).ext.push(x);
+                for (const p of rc.pivots) slot(p.t).piv.push(p);
+                if (this.pinnedTime !== null && !this.timeToIdx.has(this.pinnedTime)) this.pinnedTime = null;
+
+                let lo = Infinity, hi = -Infinity;
+                for (const d of data) { if (d.low < lo) lo = d.low; if (d.high > hi) hi = d.high; }
+                this.globalMinPrice = lo;
+                this.globalMaxPrice = hi;
+                this.maxLogical = data.length - 1;
+                this.setForming(f);
+                this.draw();
+            }
+
+            // the candle still forming: kept apart from the closed ones, drawn after them
+            setForming(f) {
+                const last = this.data[this.data.length - 1];
+                if (!f || f[0] <= last.time || (this.formingShown && f[0] < this.formingShown.time)) return false;
+                this.formingShown = { time: f[0], open: f[1], high: f[2], low: f[3], close: f[4], volume: f[5] };
+                this.globalMinPrice = Math.min(this.globalMinPrice, f[3]);
+                this.globalMaxPrice = Math.max(this.globalMaxPrice, f[2]);
+                this.maxLogical = this.data.length;
+                return true;
+            }
+
+            drawForming() {
+                const f = this.formingShown;
+                if (!f) return;
+                try {
+                    this.candlestickSeries.update({ time: f.time, open: f.open, high: f.high, low: f.low, close: f.close });
+                    if (this.volumeSeries) this.volumeSeries.update({ time: f.time, value: f.volume, color: f.close >= f.open ? 'rgba(38,166,154,0.4)' : 'rgba(239,83,80,0.4)' });
+                } catch (err) { console.error(err); }
+            }
+
+            // puts the data on screen (only the open tab is drawn; the others wait until they are opened)
+            draw() {
+                if (!this.chart || !this.visible) { this.dirty = true; return; }
+                this.dirty = false;
+                const data = this.data;
+                if (!data.length) return;
+                if (this.needsReset) this.isResettingZoom = true;
+                this.candlestickSeries.setData(data);
+                this.volumeSeries.setData(data.map(d => ({ time: d.time, value: d.volume, color: d.close >= d.open ? 'rgba(38,166,154,0.4)' : 'rgba(239,83,80,0.4)' })));
+                this.drawForming();
+                this.rebuildOverlays();
+                this.renderLegend();
+                if (this.needsReset) {
+                    this.needsReset = false;
+                    this.resetCamera();
+                } else { this.checkCameraBounds(); }
+            }
+
+            applyForming(f) {
+                if (!this.data.length || !this.setForming(f)) return;
+                if (!this.chart || !this.visible) { this.dirty = true; return; }
+                this.drawForming();
+                if (this.hoverTime === null) this.renderLegend();
+            }
+
+            lastPrice() {
+                if (this.formingShown) return this.formingShown.close;
+                return this.data.length ? this.data[this.data.length - 1].close : null;
+            }
+        }
+
+        document.addEventListener('mousemove', () => views.forEach(v => v.checkCameraBounds()));
+        document.addEventListener('mouseup', () => views.forEach(v => { v.dragging = false; v.checkCameraBounds(); }));
+
+        // ------------------------------------------------------------------
+        // The row of charts
+        // ------------------------------------------------------------------
+        function sortViews() {
+            views.sort((a, b) => b.step - a.step);             // biggest candles first (left)
+            views.forEach(v => tabBar.insertBefore(v.tab, addChartBtn));
+            views.forEach(v => v.updateTab());
+        }
+
+        // opens a tab: only its chart is on screen
+        function selectView(v) {
+            if (selected === v) return;
+            if (selected) selected.hide();
+            selected = v;
+            views.forEach(x => x.updateTab());
+            v.show();
+            syncSelectedControls();
+            renderEngineLine();
+        }
+
+        // the SELECTED CHART section shows the chart that is selected
+        function syncSelectedControls() {
+            addChartBtn.disabled = views.length >= MAX_CHARTS;
+            addChartBtn.title = views.length >= MAX_CHARTS ? 'At most ' + MAX_CHARTS + ' charts' : 'Adds one more chart with its own candle size';
+            removeChartBtn.disabled = views.length <= 1;
+            askRemove(false);
+            if (!selected) return;
+            candleNum.value = selected.num;
+            candleUnit.value = selected.unit;
+            selName.textContent = selected.tf;
+            const i = views.indexOf(selected), n = views.length;
+            selNote.textContent = n > 1 ? `tab ${i + 1} of ${n} from the left. Click another tab to see its chart.` : '';
+        }
+
+        function duplicateSize() {
+            const seen = new Set();
+            for (const v of views) { if (seen.has(v.step)) return v.tf; seen.add(v.step); }
+            return null;
+        }
+
+        const SIZE_LADDER = [[1, 'd'], [4, 'h'], [1, 'h'], [15, 'm'], [5, 'm'], [1, 'm']];
+        function addChart() {
+            if (views.length >= MAX_CHARTS) return;
+            const used = new Set(views.map(v => v.step));
+            const smallest = Math.min(...views.map(v => v.step));
+            const stepOf = s => s[0] * UNIT_SECONDS[s[1]];
+            // the next smaller usual size, so the new chart lands on the right
+            let pick = SIZE_LADDER.find(s => stepOf(s) < smallest);
+            if (!pick) pick = SIZE_LADDER.slice().reverse().find(s => !used.has(stepOf(s)));
+            if (!pick) return;
+            const v = new ChartView(pick[0], pick[1], []);
+            views.push(v);
+            sortViews();
+            selectView(v);
+            refreshNow();
+        }
+
+        function removeChart() {
+            if (views.length <= 1 || !selected) return;
+            const i = views.indexOf(selected);
+            selected.destroy();
+            views.splice(i, 1);
+            selected = null;
+            sortViews();
+            selectView(views[Math.min(i, views.length - 1)]);
+            renderSim();
+            refreshNow();
+        }
+
+        addChartBtn.addEventListener('click', addChart);
+        // "Remove chart" turns into Yes / No
+        const removeGroup = document.getElementById('remove-group');
+        function askRemove(on) { removeGroup.classList.toggle('asking', !!on && views.length > 1); }
+        removeChartBtn.addEventListener('click', () => askRemove(true));
+        document.getElementById('remove-yes').addEventListener('click', () => { askRemove(false); removeChart(); });
+        document.getElementById('remove-no').addEventListener('click', () => askRemove(false));
+
+        function onCandleChange() {
+            if (!selected) return;
+            const num = Math.max(1, parseInt(candleNum.value, 10) || 1);
+            if (num === selected.num && candleUnit.value === selected.unit) { candleNum.value = num; return; }
+            selected.num = num;
+            selected.userMoved = false;
+            selected.unit = candleUnit.value;
+            selected.clear();
+            selected.needsReset = true;
+            sortViews();
+            syncSelectedControls();
+            renderEngineLine();
+            renderSim();
+            refreshNow();
+        }
+        candleNum.addEventListener('change', onCandleChange);
+        candleUnit.addEventListener('change', onCandleChange);
+
+        // SHOW: one choice for every chart. The open chart is redrawn now, the others when their tab is opened.
+        function syncShowBoxes() {
+            document.querySelectorAll('#show-group input[data-layer]').forEach(cb => { cb.checked = !!showLayers[cb.dataset.layer]; });
+        }
+        document.querySelectorAll('#show-group input[data-layer]').forEach(cb => {
+            cb.addEventListener('change', () => {
+                showLayers[cb.dataset.layer] = cb.checked;
+                const v = selected;
+                if (!v || !v.chart) return;
+                if (cb.dataset.layer === 'volume') { v.volumeSeries.applyOptions({ visible: cb.checked }); return; }
+                v.renderLegend();
+                v.rebuildOverlays();
+            });
+        });
+
+        // ------------------------------------------------------------------
+        // Lines under the charts (about the selected chart)
+        // ------------------------------------------------------------------
+        function renderEngineLine() {
+            const v = selected;
+            if (!v || !v.info) { engineLine.innerHTML = ''; return; }
+            const n = v.info.now, q = v.info.quality;
+            const dir = (name, s) => s ? `${name} swing <b>${fmtPct(s.muS)}</b> &plusmn; ${fmtPct(s.sdS)}, span <b>${s.muT}</b> (${s.n} segments)` : `${name} <b>not enough segments yet</b> (needs ${n.M})`;
+            let line1 = `<b>${escapeHtml(v.tf)}</b> chart, engine now &mdash; ${dir('up', n.up)} &nbsp;|&nbsp; ${dir('down', n.down)} &nbsp;|&nbsp; band b ` +
+                (n.b_avail ? `<b>${fmtPct(n.b)}</b> (last ${n.N} candles)` : '<b>off</b>');
+            if (n.href !== null || n.lref !== null) line1 += ` &nbsp;|&nbsp; refs PH <b>${fmtPrice(n.href)}</b> PL <b>${fmtPrice(n.lref)}</b>`;
+            for (const c of n.ctx) line1 += ` &nbsp;|&nbsp; adjusted ${c.target} ref <b>${fmtPrice(c.value)}</b>`;
+            line1 += ` &nbsp;|&nbsp; settings W ${n.W}, M ${n.M}, K ${n.K}`;
+            let line2 = `Data &mdash; ${escapeHtml(v.info.source || '')}, built from <b>${v.info.base}</b> candles`;
+            line2 += ` &nbsp;|&nbsp; engine started at <b>${v.fmtTime(v.info.engine_start)}</b>` + (v.info.warmup > 0 ? ` (${v.info.warmup} candles before the period)` : '');
+            if (q.regular_hours) line2 += ', regular trading hours only';
+            if (q.restart === 'day') line2 += ` &nbsp;|&nbsp; ${q.policy === 'reset' ? 'engine starts over at every market open' : 'one structure across days'}` + (q.gaps > 0 ? ` (<b>${q.gaps + 1}</b> trading days)` : '');
+            else if (q.gaps > 0) line2 += ` &nbsp;|&nbsp; <b>${q.gaps}</b> gap${q.gaps === 1 ? '' : 's'} (${q.policy === 'reset' ? 'engine started over after each' : 'ignored'})`;
+            if (q.invalid > 0) line2 += ` &nbsp;|&nbsp; <b>${q.invalid}</b> invalid candle${q.invalid === 1 ? '' : 's'} skipped`;
+            if (q.inconsistencies > 0) line2 += ` &nbsp;|&nbsp; <span style="color:#ff5252">${q.inconsistencies} structural inconsistencies found by the engine's self-checks</span>`;
+            engineLine.innerHTML = line1 + '<br>' + line2;
+        }
+
+        // ------------------------------------------------------------------
+        // Simulation controls
+        // ------------------------------------------------------------------
+        function setStatCell(prefix, s) {
+            document.getElementById(prefix + '-trades').innerText = s.n;
+            document.getElementById(prefix + '-winrate').innerText = s.win_rate + '%';
+            const el = document.getElementById(prefix + '-profit');
+            el.innerText = fmtMoney(s.pnl);
+            el.className = 'stat-value ' + (s.n === 0 ? 'neutral' : (s.pnl >= 0 ? 'up' : 'down'));
+        }
+
+        function renderSim() {
+            if (!isSimulating) { simStatsWrapper.style.display = 'none'; return; }
+            simStatsWrapper.style.display = 'flex';
+            const withConds = views.filter(v => v.conds.size > 0);
+            if (withConds.length === 0) {
+                simSubtitle.innerText = 'No condition ticked: open a chart\'s tab, open "Conditions" and tick at least one saved condition to enable BUYs.';
+            } else if (views.length === 1) {
+                simSubtitle.innerText = 'BUY when ALL of these are true: ' + [...views[0].conds].sort().join(' + ') +
+                    '. SELL on structural Quick High, or at TP (2R) / SL (below latest Local Low).';
+            } else {
+                simSubtitle.innerText = 'BUY when every chart agrees, from left to right: ' +
+                    views.map(v => v.tf + ': ' + (v.conds.size ? [...v.conds].sort().join(' + ') : 'nothing ticked')).join('  →  ') +
+                    '. The buy is made on the ' + views[views.length - 1].tf + ' chart. SELL on its structural Quick High, or at TP (2R) / SL (below latest Local Low).';
+            }
+            const sim = simInfo;
+            const zero = { n: 0, wins: 0, win_rate: 0, pnl: 0 };
+            const st = sim ? sim.stats : { all: zero, tune: zero, check: zero };
+            const hasSplit = !!(sim && sim.split_ts !== null);
+            document.getElementById('row-tune').style.display = hasSplit ? '' : 'none';
+            document.getElementById('row-check').style.display = hasSplit ? '' : 'none';
+            if (hasSplit) {
+                document.getElementById('lbl-tune').innerText = `Tuning part (first ${100 - sim.check_pct}%)`;
+                document.getElementById('lbl-check').innerText = `Check part (last ${sim.check_pct}%)`;
+            }
+            setStatCell('tune', st.tune); setStatCell('check', st.check); setStatCell('sim', st.all);
+
+            let funnel = '';
+            if (sim && sim.funnel && sim.funnel.checks > 0) {
+                const f = sim.funnel, buys = sim.trades.length + (sim.open ? 1 : 0);
+                funnel = `How far the buy check got: ${f.checks.toLocaleString()} candles checked`;
+                f.charts.forEach(c => { funnel += `  →  ${c.tf} agreed ${c.passed.toLocaleString()} times`; });
+                funnel += `  →  ${buys.toLocaleString()} buy${buys === 1 ? '' : 's'}`;
+            }
+            simFunnel.innerText = funnel;
+
+            let note = '';
+            if (hasSplit) note = 'Adjust conditions looking only at the Tuning line. Believe a result only if the Check line holds up too. ';
+            if (sim && sim.open) note += `One position is still open (bought at ${fmtPrice(sim.open.entry)}, now ${fmtMoney(sim.open.open_pnl)}); it is not counted. `;
+            if (sim && sim.tfs.length > views.length) note += `Candle sizes in use: ${sim.tfs.join(', ')}. `;
+            if (st.all.n > 0 && st.all.n < 20) note += 'Fewer than 20 trades: too few to conclude anything.';
+            simNote.innerText = note;
+        }
+
+        function resetSimulation() {
+            isSimulating = false;
+            simBtn.innerText = "Simulate Strategy";
+            simBtn.classList.remove("active");
+            simStatsWrapper.style.display = "none";
+        }
+
+        function clearAll() {
+            views.forEach(v => v.clear());
+            simInfo = null;
+            dataVersion = '';
+            engineLine.innerHTML = '';
+        }
+
+        // the symbol or the period changed: every chart starts again
+        function switchAsset() {
+            pauseAutoRefresh = false;
+            clearTimeout(retryTimer);
+            errorLog.innerHTML = "";
+            clearAll();
+            views.forEach(v => { v.needsReset = true; });
+            fetchView();
+        }
+
+        periodType.addEventListener('change', () => { updatePeriodInputs(); switchAsset(); });
+        periodValYear.addEventListener('change', switchAsset);
+        updatePeriodInputs();
+
+        simBtn.addEventListener('click', () => {
+            if (isSimulating) {
+                resetSimulation();
+            } else {
+                isSimulating = true;
+                simBtn.innerText = "Stop Sim";
+                simBtn.classList.add("active");
+            }
+            renderSim();
+            refreshNow();
+        });
+
+        let paramTimer = null;
+        function refreshSoon() { clearTimeout(paramTimer); paramTimer = setTimeout(refreshNow, 350); }
+        function refreshNow() { pauseAutoRefresh = false; clearTimeout(retryTimer); fetchView(); }
+        investInput.addEventListener('input', () => { if (isSimulating) refreshSoon(); });
+        checkPctInput.addEventListener('input', () => { if (isSimulating) refreshSoon(); });
+
+        // ------------------------------------------------------------------
+        // Data sources and keys: kept by the Python program, in settings.json
+        // ------------------------------------------------------------------
+        const sourcesPanel = document.getElementById('sources-panel');
+        const alpacaKeyId = document.getElementById('alpaca-key-id');
+        const alpacaSecret = document.getElementById('alpaca-secret');
+        const alpacaMsg = document.getElementById('alpaca-msg');
+        let stockDelayMin = 0;
+
+        function showSettings(s) {
+            const st = document.getElementById('alpaca-state');
+            st.innerText = s.has_alpaca_keys ? 'keys saved (' + s.alpaca_key_id_hint + ')' : 'keys missing';
+            st.className = 'src-state ' + (s.has_alpaca_keys ? 'ok' : 'no');
+            document.getElementById('src-dot').className = 'src-dot' + (s.has_alpaca_keys ? ' ok' : '');
+            stockDelayMin = s.stock_delay_min || 0;
+            document.getElementById('src-summary').innerText = 'Now in use: crypto from Binance, stocks from Alpaca' +
+                (s.has_alpaca_keys ? '.' : ' (paste the keys above first).');
+        }
+        async function postSettings(body) {
+            try {
+                const r = await fetch('/api/settings', { method: 'POST', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify(body) });
+                const s = await r.json();
+                showSettings(s);
+                return s;
+            } catch (err) { console.error(err); return null; }
+        }
+        (async () => {
+            try { showSettings(await (await fetch('/api/settings')).json()); } catch (err) { console.error(err); }
+        })();
+        function isStockSymbol() { return currentSymbol.startsWith('ALPACA:'); }
+
+        // ---- pop-up windows ----
+        function openModal(el) { el.classList.add('open'); document.body.classList.add('modal-open'); el.querySelector('.modal-body').scrollTop = 0; }
+        function closeModal(el) { el.classList.remove('open'); if (!document.querySelector('.modal-overlay.open')) document.body.classList.remove('modal-open'); }
+        document.querySelectorAll('.modal-overlay').forEach(m => {
+            m.querySelector('.modal-close').addEventListener('click', () => closeModal(m));
+        });
+        document.getElementById('alpaca-save-btn').addEventListener('click', async () => {
+            const id = alpacaKeyId.value.trim(), sec = alpacaSecret.value.trim();
+            if (!id || !sec) { setMsg(alpacaMsg, 'Paste both the Key ID and the Secret Key.', false); return; }
+            setMsg(alpacaMsg, 'Checking the keys with Alpaca...', true);
+            const s = await postSettings({ alpaca_key_id: id, alpaca_secret: sec });
+            if (!s) { setMsg(alpacaMsg, 'Could not reach the program.', false); return; }
+            if (s.alpaca_check.startsWith('ok')) {
+                setMsg(alpacaMsg, 'Saved and working: ' + s.alpaca_check.slice(4) + '. Type a stock (NVDA, NVIDIA, Apple...) in the search box.', true);
+                alpacaKeyId.value = ''; alpacaSecret.value = '';
+            } else setMsg(alpacaMsg, 'Saved, but Alpaca did not accept them: ' + s.alpaca_check.replace(/^problem: /, ''), false);
+            if (isStockSymbol()) refreshNow();
+        });
+
+        // ------------------------------------------------------------------
+        // Conditions builder
+        // ------------------------------------------------------------------
+        // The values come from the Python program (strategy.py), so the page, the checks
+        // and the explanations (menu, What everything means) always agree. A value = WHAT + PROPERTY.
+        const VALUES = /*__VALUES__*/{};
+        const OBJECTS = VALUES.objects || [];
+        const PROPS = {};
+        (VALUES.properties || []).forEach(p => { PROPS[p.id] = p; });
+        const VAR = {};
+        const KEY_OF = {};              // KEY_OF[what][property] = stored key
+        const PROPS_OF = {};            // properties of each "what", in order
+        (VALUES.variables || []).forEach(v => {
+            VAR[v.key] = v;
+            (KEY_OF[v.obj] = KEY_OF[v.obj] || {})[v.prop] = v.key;
+            (PROPS_OF[v.obj] = PROPS_OF[v.obj] || []).push(v.prop);
+        });
+        const OBJ_LABEL = {};
+        OBJECTS.forEach(o => { OBJ_LABEL[o.id] = o.label; });
+        const OPERATORS = ['>', '<', '>=', '<=', '==', '!='];
+        const INDEX_HINT = {
+            candle: 'n candles back (0 = the candle that just closed)',
+            quick: '0 = the latest, 1 = the one before, ...',
+            pivot: '0 = the latest, 1 = the one before, ...'
+        };
+        function isIndexed(key) { return !!VAR[key] && VAR[key].index !== 'stat'; }
+        function valueName(key) {
+            const v = VAR[key];
+            if (!v) return key;
+            const prop = PROPS[v.prop] ? PROPS[v.prop].label : v.prop;
+            if (v.obj === 'candle') return prop;
+            return OBJ_LABEL[v.obj] + (v.prop === 'price' ? '' : ' ' + prop);
+        }
+        const TF_PATTERN = /^[1-9]\d{0,3}[mhd]$/;
+
+        const rulesBox = document.getElementById('rules-box');
+        const condNameInput = document.getElementById('cond-name');
+        const builderMsg = document.getElementById('builder-msg');
+        const savedList = document.getElementById('saved-list');
+        const builderPanel = document.getElementById('builder-panel');
+
+        let builderRules = [];
+        let savedConditions = [];
+        let condFolderExists = true;
+
+        function newRule() {
+            return {
+                join: 'and',
+                left: { type: 'close', n: 0, mult: 1.0, tf: '' },
+                op: '>',
+                right: { type: 'avg', avgType: 'close', period: 20, n: 0, mult: 1.0, tf: '' }
+            };
+        }
+        function cloneRules(rules) { return JSON.parse(JSON.stringify(rules)); }
+
+        function operandText(o) {
+            if (o.type === 'num') return String(o.value);
+            let base;
+            if (o.type === 'avg') base = 'Avg ' + valueName(o.avgType) + '(' + o.period + ')';
+            else if (isIndexed(o.type)) base = valueName(o.type) + '[' + o.n + ']';
+            else base = valueName(o.type);
+            if (o.tf) base = o.tf + ' ' + base;
+            if (o.mult !== undefined && o.mult !== 1) base += ' × ' + o.mult;
+            return base;
+        }
+
+        // AND is done before OR: rules joined by AND form a group, and one group must be all true
+        function ruleGroups(clauses) {
+            const groups = [];
+            clauses.forEach((cl, i) => { if (i === 0 || cl.join === 'or') groups.push([]); groups[groups.length - 1].push(cl); });
+            return groups;
+        }
+        function describeCondition(c) {
+            const text = cl => operandText(cl.left) + ' ' + cl.op + ' ' + operandText(cl.right);
+            const groups = ruleGroups(c.clauses).map(g => g.map(text));
+            if (groups.length === 1) return groups[0].join('  AND  ');
+            return groups.map(g => g.length > 1 ? '(' + g.join('  AND  ') + ')' : g[0]).join('  OR  ');
+        }
+        function setMsg(el, text, ok) { el.innerText = text; el.className = 'msg ' + (ok ? 'ok' : 'err'); }
+
+        function setOperandType(o, t) {
+            // keeps the candle size, [n] and multiplier when only the value changes
+            const keep = { tf: o.tf || '', n: Number.isInteger(o.n) ? o.n : 0, mult: typeof o.mult === 'number' ? o.mult : 1.0 };
+            const wasAvg = o.type === 'avg' ? { avgType: o.avgType, period: o.period } : null;
+            Object.keys(o).forEach(k => delete o[k]);
+            o.type = t;
+            if (t === 'num') { o.value = 0; return; }
+            o.tf = keep.tf; o.mult = keep.mult; o.n = keep.n;
+            if (t === 'avg') {
+                o.n = 0;
+                o.avgType = wasAvg ? wasAvg.avgType : 'close';
+                o.period = wasAvg ? wasAvg.period : 4;
+            } else if (!isIndexed(t)) o.n = 0;
+        }
+
+        function makeSelect(pairs, value, onChange) {
+            const sel = document.createElement('select');
+            pairs.forEach(p => {
+                const opt = document.createElement('option');
+                opt.value = p[0];
+                opt.textContent = p[1];
+                if (p[0] === value) opt.selected = true;
+                sel.appendChild(opt);
+            });
+            sel.addEventListener('change', () => onChange(sel.value));
+            return sel;
+        }
+        function addOption(parent, value, label, title, selected) {
+            const opt = document.createElement('option');
+            opt.value = value; opt.textContent = label;
+            if (title) opt.title = title;
+            if (value === selected) opt.selected = true;
+            parent.appendChild(opt);
+        }
+        // first box: what the value is about
+        function makeWhatSelect(what, allowNum, allowAvg, onChange) {
+            const sel = document.createElement('select');
+            if (allowNum) addOption(sel, 'num', 'Number', 'A fixed number that you type.', what);
+            OBJECTS.forEach(o => addOption(sel, o.id, o.label, o.help, what));
+            if (allowAvg) addOption(sel, 'avg', 'Avg', 'Average of the latest N values of something.', what);
+            sel.addEventListener('change', () => onChange(sel.value));
+            return sel;
+        }
+        // second box: which property of it
+        function makePropSelect(obj, key, onlyIndexed, onChange) {
+            const sel = document.createElement('select');
+            sel.className = 'prop-select';
+            const groups = obj === 'candle' ? [['', null]] : [
+                ['each', obj.startsWith('q') ? 'Each one: [n] = 0 latest, 1 the one before...' : 'Each one: [n] = 0 latest, 1 the one before...'],
+                ['found', 'Per candle: [n] = candles back'],
+                ['stat', 'Statistics of all of them (no [n])']];
+            groups.forEach(g => {
+                const props = (PROPS_OF[obj] || []).filter(p => {
+                    const k = KEY_OF[obj][p], ix = VAR[k].index;
+                    if (onlyIndexed && ix === 'stat') return false;
+                    if (obj === 'candle') return true;
+                    if (g[0] === 'stat') return ix === 'stat';
+                    if (g[0] === 'found') return ix === 'candle';
+                    return ix === 'quick' || ix === 'pivot';
+                });
+                if (!props.length) return;
+                let parent = sel;
+                if (g[1]) { parent = document.createElement('optgroup'); parent.label = g[1]; sel.appendChild(parent); }
+                props.forEach(p => addOption(parent, KEY_OF[obj][p], PROPS[p].label, PROPS[p].help, key));
+            });
+            const setTitle = () => { const v = VAR[sel.value]; sel.title = v ? PROPS[v.prop].help : ''; };
+            setTitle();
+            sel.addEventListener('change', () => { setTitle(); onChange(sel.value); });
+            return sel;
+        }
+        // keep the same property when switching what it is about (e.g. Quick Low swing -> Local Low swing)
+        function keyFor(obj, oldKey, onlyIndexed) {
+            const prop = VAR[oldKey] ? VAR[oldKey].prop : null;
+            const k = prop && KEY_OF[obj] ? KEY_OF[obj][prop] : null;
+            if (k && !(onlyIndexed && VAR[k].index === 'stat')) return k;
+            return KEY_OF[obj][obj === 'candle' ? 'close' : 'price'];
+        }
+        function makeInput(value, isInt, onChange) {
+            const inp = document.createElement('input');
+            inp.type = 'number';
+            inp.step = isInt ? '1' : 'any';
+            if (isInt) inp.min = '0';
+            inp.value = value;
+            inp.className = isInt ? 'idx-input' : 'val-input';
+            inp.addEventListener('input', () => {
+                const v = isInt ? parseInt(inp.value, 10) : parseFloat(inp.value);
+                onChange(v);
+            });
+            return inp;
+        }
+        function makeTfInput(o) {
+            const inp = document.createElement('input');
+            inp.type = 'text';
+            inp.className = 'tf-input';
+            inp.placeholder = 'chart';
+            inp.maxLength = 5;
+            inp.value = o.tf || '';
+            inp.title = 'Candle size for this value: 1m, 5m, 15m, 1h, 1d... Empty = the candle size of the chart the condition is ticked on.';
+            inp.setAttribute('list', 'tf-options');
+            inp.addEventListener('input', () => { o.tf = inp.value.trim().toLowerCase(); });
+            return inp;
+        }
+        function bracket(text) { const s = document.createElement('span'); s.className = 'bracket'; s.textContent = text; return s; }
+
+        function operandEditor(o, allowNum, rerender) {
+            const wrap = document.createElement('div');
+            wrap.className = 'operand';
+            if (o.type !== 'num') wrap.appendChild(makeTfInput(o));
+            const what = o.type === 'num' ? 'num' : (o.type === 'avg' ? 'avg' : (VAR[o.type] ? VAR[o.type].obj : 'candle'));
+            wrap.appendChild(makeWhatSelect(what, allowNum, true, w => {
+                if (w === 'num' || w === 'avg') setOperandType(o, w);
+                else setOperandType(o, keyFor(w, o.type === 'avg' ? o.avgType : o.type, false));
+                rerender();
+            }));
+
+            if (o.type === 'num') {
+                wrap.appendChild(makeInput(o.value, false, v => { o.value = v; }));
+                return wrap;
+            }
+            if (o.type === 'avg') {
+                if (!VAR[o.avgType] || VAR[o.avgType].index === 'stat') o.avgType = 'close';
+                const avgObj = VAR[o.avgType].obj;
+                const objSel = makeWhatSelect(avgObj, false, false, w => { o.avgType = keyFor(w, o.avgType, true); rerender(); });
+                objSel.title = 'Average of what';
+                wrap.appendChild(objSel);
+                wrap.appendChild(makePropSelect(avgObj, o.avgType, true, k => { o.avgType = k; rerender(); }));
+                const p = makeInput(o.period, true, v => { o.period = v; });
+                p.title = 'How many of the latest values to average';
+                wrap.appendChild(bracket('(')); wrap.appendChild(p); wrap.appendChild(bracket(')'));
+                o.n = 0;
+            } else {
+                wrap.appendChild(makePropSelect(what, o.type, false, k => { setOperandType(o, k); rerender(); }));
+                if (isIndexed(o.type)) {
+                    const idx = makeInput(o.n, true, v => { o.n = v; });
+                    idx.title = INDEX_HINT[VAR[o.type].index];
+                    wrap.appendChild(bracket('[')); wrap.appendChild(idx); wrap.appendChild(bracket(']'));
+                } else {
+                    o.n = 0;                 // statistics have no index
+                }
+            }
+            wrap.appendChild(bracket(' ×'));
+            const multVal = typeof o.mult === 'number' ? o.mult : 1.0;
+            const mInput = makeInput(multVal, false, v => { o.mult = v; });
+            mInput.style.width = '55px';
+            mInput.title = 'Multiplier: 1 = the value itself, 0.7 = 70% of it';
+            wrap.appendChild(mInput);
+            return wrap;
+        }
+
+        // the block between two rules: AND (default) or OR. It belongs to the rule under it.
+        function joinBlock(r, rerender) {
+            const isOr = r.join === 'or';
+            const wrap = document.createElement('div');
+            wrap.className = 'join-row ' + (isOr ? 'or' : 'and');
+            const sel = document.createElement('select');
+            sel.className = 'join-select ' + (isOr ? 'or' : 'and');
+            addOption(sel, 'and', 'AND', 'The rule above AND the rule below must both be true', isOr ? 'or' : 'and');
+            addOption(sel, 'or', 'OR', 'The rules above OR the rules below: one side is enough', isOr ? 'or' : 'and');
+            sel.title = 'AND: both rules must be true. OR: one side is enough. AND is done before OR.';
+            sel.addEventListener('change', () => { r.join = sel.value; rerender(); });
+            wrap.appendChild(sel);
+            return wrap;
+        }
+
+        function renderRules(box, rules) {
+            box.innerHTML = '';
+            const rerender = () => renderRules(box, rules);
+            rules.forEach((r, idx) => {
+                if (idx > 0) box.appendChild(joinBlock(r, rerender));
+                const row = document.createElement('div');
+                row.className = 'rule-row';
+                row.appendChild(operandEditor(r.left, false, rerender));
+                row.appendChild(makeSelect(OPERATORS.map(o => [o, o]), r.op, v => { r.op = v; }));
+                row.appendChild(operandEditor(r.right, true, rerender));
+
+                const del = document.createElement('button');
+                del.className = 'small-btn del-btn';
+                del.textContent = '✕';
+                del.title = 'Remove this rule';
+                del.addEventListener('click', () => { rules.splice(idx, 1); if (rules.length) delete rules[0].join; rerender(); });
+                row.appendChild(del);
+                box.appendChild(row);
+            });
+        }
+
+        function validateRules(rules) {
+            if (rules.length === 0) return 'Add at least one rule.';
+            for (const r of rules) {
+                if (r.join !== undefined && r.join !== 'and' && r.join !== 'or') return 'The block between two rules must be AND or OR.';
+                for (const o of [r.left, r.right]) {
+                    if (o.type === 'num') {
+                        if (typeof o.value !== 'number' || isNaN(o.value)) return 'One of the rules has an empty number.';
+                    } else {
+                        if (!Number.isInteger(o.n) || o.n < 0) return 'Index values must be whole numbers, 0 or higher.';
+                        if (o.type === 'avg' && (!Number.isInteger(o.period) || o.period < 1)) return 'Period must be a whole number, 1 or higher.';
+                        if (o.mult !== undefined && (typeof o.mult !== 'number' || isNaN(o.mult))) return 'Multiplier must be a valid number.';
+                        if (o.tf && !TF_PATTERN.test(o.tf)) return 'Candle size "' + o.tf + '" is not valid. Write a number and m, h or d (for example 5m, 1h, 1d), or leave it empty.';
+                    }
+                }
+            }
+            return null;
+        }
+
+        async function postSave(name, rules, overwrite) {
+            try {
+                const resp = await fetch('/api/conditions/save', {
+                    method: 'POST',
+                    headers: { 'Content-Type': 'application/json' },
+                    body: JSON.stringify({ name: name, clauses: rules, overwrite: !!overwrite })
+                });
+                return await resp.json();
+            } catch (err) { return { success: false, error: 'Could not reach the server.' }; }
+        }
+
+        async function saveNewCondition(overwrite) {
+            const name = condNameInput.value.trim();
+            if (!name) { setMsg(builderMsg, 'Give the condition a name first.', false); return; }
+            const err = validateRules(builderRules);
+            if (err) { setMsg(builderMsg, err, false); return; }
+            const result = await postSave(name, builderRules, overwrite);
+            if (result.success) {
+                setMsg(builderMsg, 'Saved as "' + result.name + '.json"', true);
+                await loadSavedConditions();
+            } else if (result.exists) {
+                if (confirm('A condition named "' + name + '" already exists. Overwrite it?')) saveNewCondition(true);
+            } else { setMsg(builderMsg, result.error || 'Could not save.', false); }
+        }
+
+        function renderSavedList(folderExists) {
+            condFolderExists = folderExists;
+            savedList.innerHTML = '';
+            document.getElementById('saved-for').textContent = selected ? selected.tf : '';
+            if (folderExists === false) {
+                const warn = document.createElement('div'); warn.className = 'hint'; warn.style.color = '#ff5252';
+                warn.textContent = 'Folder "savedConditions" not found. Create it next to the python file, then press Refresh.';
+                savedList.appendChild(warn); return;
+            }
+            if (savedConditions.length === 0) {
+                const empty = document.createElement('div'); empty.className = 'hint'; empty.textContent = 'No saved conditions yet.';
+                savedList.appendChild(empty); return;
+            }
+
+            savedConditions.forEach(c => {
+                const item = document.createElement('div'); item.className = 'saved-item';
+                const head = document.createElement('div'); head.className = 'saved-head';
+
+                // the tick belongs to the selected chart
+                const cb = document.createElement('input'); cb.type = 'checkbox'; cb.checked = !!selected && selected.conds.has(c.name);
+                cb.title = selected ? 'Use this condition on the ' + selected.tf + ' chart' : '';
+                cb.addEventListener('change', () => {
+                    if (!selected) return;
+                    if (cb.checked) selected.conds.add(c.name); else selected.conds.delete(c.name);
+                    selected.updateTab();
+                    syncSelectedControls();
+                    renderSim();
+                    if (isSimulating) refreshNow();
+                });
+                head.appendChild(cb);
+
+                const info = document.createElement('div'); info.className = 'saved-info';
+                const nm = document.createElement('div'); nm.className = 'saved-name'; nm.textContent = c.name;
+                const ds = document.createElement('div'); ds.className = 'saved-desc'; ds.textContent = describeCondition(c);
+                info.appendChild(nm); info.appendChild(ds);
+                const others = views.filter(v => v !== selected && v.conds.has(c.name)).map(v => v.tf);
+                if (others.length) {
+                    const ot = document.createElement('div'); ot.className = 'saved-desc saved-others'; ot.style.color = '#FFEB3B';
+                    ot.textContent = 'also ticked on: ' + others.join(', ');
+                    info.appendChild(ot);
+                }
+                head.appendChild(info);
+
+                const toggle = document.createElement('button'); toggle.className = 'small-btn'; toggle.textContent = 'View / Edit';
+                head.appendChild(toggle); item.appendChild(head);
+
+                const editor = document.createElement('div'); editor.className = 'saved-editor'; editor.style.display = 'none';
+                item.appendChild(editor);
+
+                let draft = null;
+                function buildEditor() {
+                    editor.innerHTML = '';
+                    const box = document.createElement('div'); renderRules(box, draft); editor.appendChild(box);
+                    const btns = document.createElement('div'); btns.className = 'row-btns';
+                    const addBtn = document.createElement('button'); addBtn.className = 'small-btn'; addBtn.textContent = '+ Add rule';
+                    addBtn.addEventListener('click', () => { draft.push(newRule()); renderRules(box, draft); });
+                    const saveBtn = document.createElement('button'); saveBtn.className = 'small-btn save-btn'; saveBtn.textContent = 'Save changes';
+                    btns.appendChild(addBtn); btns.appendChild(saveBtn); editor.appendChild(btns);
+
+                    const msg = document.createElement('div'); msg.className = 'msg'; editor.appendChild(msg);
+                    saveBtn.addEventListener('click', async () => {
+                        const err = validateRules(draft);
+                        if (err) { setMsg(msg, err, false); return; }
+                        const result = await postSave(c.name, draft, true);
+                        if (result.success) {
+                            c.clauses = cloneRules(draft); ds.textContent = describeCondition(c);
+                            setMsg(msg, 'Changes saved to "' + c.name + '.json"', true);
+                            if (isSimulating && views.some(v => v.conds.has(c.name))) refreshNow();
+                        } else { setMsg(msg, result.error || 'Could not save.', false); }
+                    });
+                }
+
+                toggle.addEventListener('click', () => {
+                    if (editor.style.display === 'none') { draft = cloneRules(c.clauses); buildEditor(); editor.style.display = 'block'; toggle.textContent = 'Close';
+                    } else { editor.style.display = 'none'; toggle.textContent = 'View / Edit'; }
+                });
+                savedList.appendChild(item);
+            });
+        }
+
+        async function loadSavedConditions() {
+            try {
+                const resp = await fetch('/api/conditions');
+                const result = await resp.json();
+                savedConditions = result.conditions || [];
+                const existing = new Set(savedConditions.map(c => c.name));
+                views.forEach(v => { v.conds = new Set([...v.conds].filter(n => existing.has(n))); v.updateTab(); });
+                syncSelectedControls();
+                renderSavedList(result.folderExists);
+                renderSim();
+                if (isSimulating) refreshNow();
+            } catch (err) { console.error(err); }
+        }
+
+        const tfOptions = document.createElement('datalist');
+        tfOptions.id = 'tf-options';
+        ['1m', '2m', '3m', '5m', '10m', '15m', '30m', '1h', '2h', '4h', '1d'].forEach(v => { const o = document.createElement('option'); o.value = v; tfOptions.appendChild(o); });
+        document.body.appendChild(tfOptions);
+
+        document.getElementById('add-rule-btn').addEventListener('click', () => { builderRules.push(newRule()); renderRules(rulesBox, builderRules); });
+        document.getElementById('save-cond-btn').addEventListener('click', () => saveNewCondition(false));
+        document.getElementById('refresh-cond-btn').addEventListener('click', loadSavedConditions);
+        builderToggle.addEventListener('click', () => { renderSavedList(condFolderExists); openModal(builderPanel); });
+
+        builderRules.push(newRule());
+        renderRules(rulesBox, builderRules);
+
+        // ------------------------------------------------------------------
+        // Explanations of every condition value (same list as the builder)
+        // ------------------------------------------------------------------
+        (function fillGlossary() {
+            const add = (dl, term, text, note) => {
+                const dt = document.createElement('dt'); dt.textContent = term;
+                const dd = document.createElement('dd'); dd.textContent = text;
+                if (note) { const s = document.createElement('div'); s.className = 'gl-for'; s.textContent = note; dd.appendChild(s); }
+                dl.appendChild(dt); dl.appendChild(dd);
+            };
+            const whatBox = document.getElementById('gl-what');
+            OBJECTS.forEach(o => add(whatBox, o.label, o.help));
+            // each property once, grouped by which "what" has it; same explanation = one line
+            const propBox = document.getElementById('gl-props');
+            const groups = [];
+            (VALUES.properties || []).forEach(p => {
+                const objs = OBJECTS.filter(o => KEY_OF[o.id] && KEY_OF[o.id][p.id]).map(o => o.label);
+                const forText = objs.join(', ');
+                let g = groups[groups.length - 1];
+                if (!g || g.forText !== forText) { g = { forText: forText, rows: [] }; groups.push(g); }
+                const last = g.rows[g.rows.length - 1];
+                if (last && last.help === p.help) last.labels.push(p.label);
+                else g.rows.push({ labels: [p.label], help: p.help });
+            });
+            groups.forEach(g => {
+                const box = document.createElement('div'); box.className = 'gl-group';
+                const h = document.createElement('h4'); h.textContent = 'For ' + g.forText.replace(/, ([^,]*)$/, ' and $1');
+                const dl = document.createElement('dl');
+                g.rows.forEach(r => add(dl, r.labels.join(', '), r.help));
+                box.appendChild(h); box.appendChild(dl); propBox.appendChild(box);
+            });
+        })();
+
+        // ------------------------------------------------------------------
+        // Symbol search
+        // ------------------------------------------------------------------
+        function chooseSymbol(symbol, label) {
+            tickerInput.value = label;
+            currentSymbol = symbol;
+            currentLabel = label;
+            autocompleteList.style.display = 'none';
+            priceDisplay.innerText = "Loading...";
+            priceDisplay.className = "price neutral";
+            switchAsset();
+        }
+
+        tickerInput.addEventListener('input', function() {
+            clearTimeout(searchTimeout);
+            const query = this.value.trim();
+            if (!query) { autocompleteList.style.display = 'none'; return; }
+
+            searchTimeout = setTimeout(async () => {
+                try {
+                    const response = await fetch(`/api/search?q=${encodeURIComponent(query)}`);
+                    const results = await response.json();
+                    autocompleteList.innerHTML = '';
+
+                    if (results.length > 0) {
+                        autocompleteList.style.display = 'block';
+                        results.forEach(item => {
+                            const div = document.createElement('div');
+                            div.innerHTML = `<span class="symbol-text">${escapeHtml(item.label)}</span> <span class="name-text">${escapeHtml(item.name)}</span>`;
+                            div.addEventListener('click', () => chooseSymbol(item.symbol, item.label));
+                            autocompleteList.appendChild(div);
+                        });
+                    } else { autocompleteList.style.display = 'none'; }
+                } catch (err) { console.error(err); }
+            }, 300);
+        });
+
+        tickerInput.addEventListener('keydown', async (e) => {
+            if (e.key !== 'Enter') return;
+            clearTimeout(searchTimeout);
+            try {
+                const r = await (await fetch(`/api/resolve?q=${encodeURIComponent(tickerInput.value)}`)).json();
+                if (r.success) chooseSymbol(r.symbol, r.label);
+                else errorLog.innerHTML = `<span style="color:#ff5252">${escapeHtml(r.error)}</span>`;
+            } catch (err) { console.error(err); }
+        });
+
+        document.addEventListener('click', function(e) {
+            if (e.target !== tickerInput && e.target !== autocompleteList) autocompleteList.style.display = 'none';
+        });
+
+        // ------------------------------------------------------------------
+        // Projects: the symbol, the period, the charts and what is ticked on each chart.
+        // Saved by the Python program as files in the folder savedProjects.
+        // ------------------------------------------------------------------
+        const projectNameInput = document.getElementById('project-name');
+        const saveProjectBtn = document.getElementById('save-project-btn');
+        const projectMsg = document.getElementById('project-msg');
+        const projectDirty = document.getElementById('project-dirty');
+        const projectList = document.getElementById('project-list');
+        const glossaryPanel = document.getElementById('glossary-panel');
+
+        let projectName = '';            // name of the project that is open ('' = not saved yet)
+        let projectSaved = '';           // what it looked like when it was last saved or opened
+        let projectMsgTimer = null;
+
+        function getActivePeriodVal() {
+            const v = periodType.value;
+            if (v === 'day') return periodValDay.value;
+            if (v === 'week') return periodValWeek.value;
+            if (v === 'month') return periodValMonth.value;
+            if (v === 'year') return periodValYear.value;
+            return '';
+        }
+
+        function projectState() {
+            return {
+                symbol: currentSymbol, label: currentLabel,
+                period_type: periodType.value, period_val: getActivePeriodVal(),
+                invest: parseFloat(investInput.value) || 100, check: parseInt(checkPctInput.value, 10) || 0,
+                charts: views.map(v => ({ num: v.num, unit: v.unit, conds: [...v.conds].sort() })),
+                show: Object.assign({}, showLayers),
+                selected: Math.max(0, views.indexOf(selected))
+            };
+        }
+        // which chart is selected is saved with the project, but selecting a chart is not a change
+        function projectFingerprint() { const s = projectState(); delete s.selected; return JSON.stringify(s); }
+
+        // only touches the page when something changed (it runs often)
+        function setText(el, text) { if (el.textContent !== text) el.textContent = text; }
+        function renderProjectBar() {
+            const changed = projectFingerprint() !== projectSaved;
+            setText(projectDirty, !projectName ? 'not saved yet' : (changed ? 'changed since it was saved' : 'saved'));
+            const cls = projectName && changed ? 'changed' : '';
+            if (projectDirty.className !== cls) projectDirty.className = cls;
+            const typed = projectNameInput.value.trim();
+            setText(saveProjectBtn, (projectName && typed === projectName) ? 'Update project' : 'Save project');
+        }
+        setInterval(renderProjectBar, 400);
+        projectNameInput.addEventListener('input', renderProjectBar);
+
+        function showProjectMsg(text, ok) {
+            projectMsg.textContent = text;
+            projectMsg.className = ok ? '' : 'err';
+            clearTimeout(projectMsgTimer);
+            projectMsgTimer = setTimeout(() => { projectMsg.textContent = ''; }, 4000);
+        }
+
+        function rememberProject(name) {
+            try { if (name) localStorage.setItem('nova.lastProject', name); else localStorage.removeItem('nova.lastProject'); } catch (e) { /* ignore */ }
+        }
+
+        async function postProject(name, overwrite) {
+            try {
+                const resp = await fetch('/api/projects/save', {
+                    method: 'POST', headers: { 'Content-Type': 'application/json' },
+                    body: JSON.stringify({ name: name, project: projectState(), overwrite: !!overwrite })
+                });
+                return await resp.json();
+            } catch (err) { return { success: false, error: 'Could not reach the program.' }; }
+        }
+
+        async function saveProject() {
+            const name = projectNameInput.value.trim();
+            if (!name) { showProjectMsg('Give the project a name first.', false); projectNameInput.focus(); return; }
+            const updating = !!projectName && name === projectName;
+            let r = await postProject(name, updating);
+            if (r.exists) {
+                if (!confirm('A project named "' + name + '" already exists. Replace it?')) return;
+                r = await postProject(name, true);
+            }
+            if (!r.success) { showProjectMsg(r.error || 'Could not save.', false); return; }
+            projectName = r.name;
+            projectNameInput.value = r.name;
+            projectSaved = projectFingerprint();
+            rememberProject(projectName);
+            renderProjectBar();
+            showProjectMsg(updating ? 'Updated.' : 'Saved.', true);
+            loadProjectList();
+        }
+        saveProjectBtn.addEventListener('click', saveProject);
+        projectNameInput.addEventListener('keydown', e => { if (e.key === 'Enter') saveProject(); });
+
+        function setPeriodValue(type, val) {
+            const set = (fp, input, fmt) => {
+                try { if (val) fp.setDate(val, false, fmt); } catch (e) { /* ignore */ }
+                if (val && input.value !== val) input.value = val;
+            };
+            if (type === 'day') set(fpDay, periodValDay, 'd/m/y');
+            else if (type === 'week') set(fpWeek, periodValWeek, 'd/m/y');
+            else if (type === 'month') set(fpMonth, periodValMonth, 'm/y');
+            else if (type === 'year' && val) periodValYear.value = val;
+        }
+
+        // puts a project on the page (p.name '' = a new, empty project)
+        function applyProject(p) {
+            resetSimulation();
+            hideDownloadBar();
+            currentSymbol = p.symbol;
+            currentLabel = p.label || p.symbol.split(':').pop();
+            tickerInput.value = currentLabel;
+            priceDisplay.innerText = "Loading...";
+            priceDisplay.className = "price neutral";
+            periodType.value = p.period_type;
+            setPeriodValue(p.period_type, p.period_val);
+            updatePeriodInputs();
+            investInput.value = p.invest;
+            checkPctInput.value = p.check;
+
+            Object.assign(showLayers, DEFAULT_LAYERS, p.show || {});
+            syncShowBoxes();
+            views.splice(0).forEach(v => v.destroy());
+            selected = null;
+            const known = new Set(savedConditions.map(c => c.name));
+            p.charts.slice(0, MAX_CHARTS).forEach(c => {
+                views.push(new ChartView(c.num, c.unit, (c.conds || []).filter(n => known.has(n))));
+            });
+            sortViews();
+            selectView(views[Math.min(p.selected || 0, views.length - 1)]);
+            syncSelectedControls();
+
+            projectName = p.name || '';
+            projectNameInput.value = projectName;
+            projectSaved = projectFingerprint();
+            rememberProject(projectName);
+            renderProjectBar();
+            switchAsset();
+        }
+
+        function blankProject() {
+            return {
+                name: '', symbol: 'BINANCE:BTCUSDC', label: 'BTCUSDC', period_type: 'all', period_val: '', invest: 100, check: 30,
+                charts: [{ num: DEFAULT_CHART.num, unit: DEFAULT_CHART.unit, conds: [] }], show: {}, selected: 0
+            };
+        }
+
+        function okToLeaveProject() {
+            if (projectFingerprint() === projectSaved) return true;
+            return confirm(projectName ? 'The project "' + projectName + '" was changed and not updated. Leave it anyway?'
+                : 'This project is not saved. Leave it anyway?');
+        }
+
+        async function openProject(name) {
+            if (!okToLeaveProject()) return;
+            try {
+                const r = await (await fetch('/api/project?name=' + encodeURIComponent(name))).json();
+                if (!r.success) { showError(r.error || 'That project could not be opened.'); return; }
+                closeDrawer();
+                applyProject(r.project);
+            } catch (err) { console.error(err); }
+        }
+
+        async function loadProjectList() {
+            try {
+                const r = await (await fetch('/api/projects')).json();
+                projectList.innerHTML = '';
+                const list = r.projects || [];
+                if (!list.length) {
+                    const empty = document.createElement('div'); empty.className = 'hint';
+                    empty.textContent = 'No saved projects yet. Set up the charts, type a name next to PROJECT (top of the page) and press "Save project".';
+                    projectList.appendChild(empty);
+                    return;
+                }
+                list.forEach(p => {
+                    const b = document.createElement('button');
+                    b.className = 'drawer-item project-item' + (p.name === projectName ? ' current' : '');
+                    const nm = document.createElement('span'); nm.className = 'pj-name'; nm.textContent = p.name;
+                    const sub = document.createElement('span'); sub.className = 'pj-sub'; sub.textContent = p.label + '  ·  ' + p.charts.join(', ');
+                    b.appendChild(nm); b.appendChild(sub);
+                    b.addEventListener('click', () => openProject(p.name));
+                    projectList.appendChild(b);
+                });
+            } catch (err) { console.error(err); }
+        }
+
+        // ---- the menu (three lines, top left) ----
+        function openDrawer() { loadProjectList(); document.body.classList.add('drawer-open'); }
+        function closeDrawer() { document.body.classList.remove('drawer-open'); }
+        document.getElementById('menu-btn').addEventListener('click', () => {
+            if (document.body.classList.contains('drawer-open')) closeDrawer(); else openDrawer();
+        });
+        document.getElementById('drawer-close').addEventListener('click', closeDrawer);
+        document.getElementById('drawer-overlay').addEventListener('click', closeDrawer);
+        document.getElementById('new-project-btn').addEventListener('click', () => {
+            if (!okToLeaveProject()) return;
+            closeDrawer();
+            applyProject(blankProject());
+        });
+        document.getElementById('sources-toggle').addEventListener('click', () => { closeDrawer(); openModal(sourcesPanel); });
+        document.getElementById('glossary-toggle').addEventListener('click', () => { closeDrawer(); openModal(glossaryPanel); });
+        document.addEventListener('keydown', e => {
+            if (e.key !== 'Escape') return;
+            const open = document.querySelectorAll('.modal-overlay.open');
+            if (open.length) closeModal(open[open.length - 1]);
+            else closeDrawer();
+        });
+
+        // ------------------------------------------------------------------
+        // The question before a download
+        // ------------------------------------------------------------------
+        const downloadBar = document.getElementById('download-bar');
+        const downloadText = document.getElementById('download-text');
+        const downloadYes = document.getElementById('download-yes');
+        const downloadNo = document.getElementById('download-no');
+        let downloadMode = 'ask';        // 'ask', or 'no' after the answer No (kept until the symbol, period or charts change)
+        let downloadOnce = false;        // the answer Yes: the next request may download
+        let downloadFor = '';
+
+        // kind: 'question' (Yes / No), 'declined' (a Download button), 'working' (no buttons)
+        function showDownloadBar(text, kind) {
+            downloadText.textContent = text;
+            downloadYes.style.display = kind === 'working' ? 'none' : '';
+            downloadYes.textContent = kind === 'declined' ? 'Download' : 'Yes';
+            downloadNo.style.display = kind === 'question' ? '' : 'none';
+            downloadBar.dataset.kind = kind;
+            downloadBar.classList.add('open');
+        }
+        function hideDownloadBar() { downloadBar.classList.remove('open'); downloadBar.dataset.kind = ''; }
+        downloadYes.addEventListener('click', () => {
+            downloadMode = 'ask';
+            downloadOnce = true;
+            showDownloadBar('Downloading...', 'working');
+            refreshNow();
+        });
+        downloadNo.addEventListener('click', () => {
+            downloadMode = 'no';
+            hideDownloadBar();
+            refreshNow();
+        });
+
+        // ------------------------------------------------------------------
+        // Loading all the charts from the server (one request)
+        // ------------------------------------------------------------------
+        function requestBody() {
+            return {
+                symbol: currentSymbol, period_type: periodType.value, period_val: getActivePeriodVal(),
+                charts: views.map(v => ({ num: v.num, unit: v.unit, conds: isSimulating ? [...v.conds].sort() : [] })),
+                sim: isSimulating, invest: isSimulating ? investInput.value : '', check: isSimulating ? checkPctInput.value : ''
+            };
+        }
+        function downloadKey() { return JSON.stringify([currentSymbol, periodType.value, getActivePeriodVal(), views.map(v => v.tf)]); }
+
+        function currencySign() {
+            if (currentLabel.endsWith('EUR')) return '€';
+            if (/(USDC|USDT|FDUSD)$/.test(currentLabel) || isStockSymbol()) return '$';
+            return '';
+        }
+        function updatePriceText() {
+            // the newest price: the chart with the smallest candles has it first
+            const v = views[views.length - 1];
+            const price = v ? v.lastPrice() : null;
+            if (price === null) return;
+            const oldPrice = parseFloat(priceDisplay.innerText.replace(/[^0-9.-]+/g, ""));
+            priceDisplay.innerText = currencySign() + price.toLocaleString(undefined, { minimumFractionDigits: 2, maximumFractionDigits: 4 });
+            if (!isNaN(oldPrice) && price !== oldPrice) priceDisplay.className = "price " + (price < oldPrice ? "down" : "up");
+        }
+
+        let inflight = false, again = false, progressTimer = null;
+
+        async function fetchView() {
+            if (!chartLibraryOk || !views.length) return;
+            if (inflight) { again = true; return; }
+            const dup = duplicateSize();
+            if (dup) {
+                showError('Two charts have the same candle size (' + dup + '). Give each chart its own candle size.');
+                return;
+            }
+
+            const body = requestBody();
+            const key = JSON.stringify(body);
+            const dKey = downloadKey();
+            if (dKey !== downloadFor) { downloadFor = dKey; downloadMode = 'ask'; downloadOnce = false; hideDownloadBar(); }
+            const mode = downloadOnce ? 'yes' : downloadMode;
+            const downloading = downloadOnce;
+            downloadOnce = false;
+            inflight = true;
+
+            clearInterval(progressTimer);
+            const started = Date.now();
+            const empty = !views.some(v => v.data.length);
+            progressTimer = setInterval(async () => {
+                if (Date.now() - started < 1500) return;
+                try {
+                    const p = await (await fetch('/api/progress')).json();
+                    if (!inflight) return;
+                    if (downloading) showDownloadBar(p.text || 'Downloading...', 'working');
+                    else if (empty) errorLog.innerHTML = `<span style="color:#FFEB3B">${escapeHtml(p.text || 'Loading data and running the engine...')}</span>`;
+                } catch (err) { /* ignore */ }
+            }, 1000);
+
+            try {
+                const response = await fetch('/api/view', {
+                    method: 'POST', headers: { 'Content-Type': 'application/json' },
+                    body: JSON.stringify(Object.assign({}, body, { have: (key === dataKey && dataVersion) ? dataVersion : '', download: mode }))
+                });
+                const result = await response.json();
+
+                if (key !== JSON.stringify(requestBody())) { again = true; return; }
+
+                if (result.success === false) {
+                    pauseAutoRefresh = true;
+                    showError(result.error);
+                    clearAll();
+                    renderSim();
+                    priceDisplay.innerText = '-';
+                    clearTimeout(retryTimer);
+                    if (mode === 'no') showDownloadBar('Nothing was downloaded.', 'declined');
+                    else retryTimer = setTimeout(() => { pauseAutoRefresh = false; fetchView(); }, 20000);
+                    return;
+                }
+
+                if (result.needs_download) {
+                    // nothing is downloaded before the answer
+                    pauseAutoRefresh = true;
+                    errorLog.innerHTML = "";
+                    showDownloadBar(result.question, 'question');
+                    return;
+                }
+
+                errorLog.innerHTML = "";
+                pauseAutoRefresh = false;
+                if (result.not_downloaded > 0) {
+                    showDownloadBar('About ' + result.not_downloaded.toLocaleString() + ' candles were not downloaded: the charts show only what is saved on this computer.', 'declined');
+                } else hideDownloadBar();
+
+                if (result.unchanged) {
+                    views.forEach((v, i) => v.applyForming(result.forming[i]));
+                    updatePriceText();
+                    return;
+                }
+
+                dataVersion = result.version;
+                dataKey = key;
+                simInfo = result.sim;
+                result.charts.forEach((rc, i) => {
+                    const v = views[i];
+                    if (!v || v.step !== rc.step) return;
+                    rc.source = result.source;
+                    v.setData(rc, result.forming[i]);
+                });
+                updatePriceText();
+                renderSim();
+                renderEngineLine();
+            } catch (error) {
+                console.error(error);
+            } finally {
+                clearInterval(progressTimer);
+                if (downloadBar.dataset.kind === 'working') hideDownloadBar();
+                inflight = false;
+                if (again) { again = false; fetchView(); }
+            }
+        }
+
+        // ------------------------------------------------------------------
+        // Start: the conditions, then the project that was open last time (or one empty chart)
+        // ------------------------------------------------------------------
+        (async () => {
+            views.push(new ChartView(DEFAULT_CHART.num, DEFAULT_CHART.unit, []));
+            sortViews();
+            selectView(views[0]);
+            projectSaved = projectFingerprint();
+            renderProjectBar();
+            await loadSavedConditions();
+            let last = '';
+            try { last = localStorage.getItem('nova.lastProject') || ''; } catch (e) { /* ignore */ }
+            if (last) {
+                try {
+                    const r = await (await fetch('/api/project?name=' + encodeURIComponent(last))).json();
+                    if (r.success) { applyProject(r.project); return; }
+                } catch (err) { console.error(err); }
+                rememberProject('');
+            }
+            fetchView();
+        })();
+
+        setInterval(() => {
+            if (!pauseAutoRefresh) fetchView();
+        }, 5000);
+    </script>
+</body>
+</html>

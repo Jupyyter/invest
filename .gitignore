@@ -1,0 +1,4 @@
+settings.json
+savedData/
+__pycache__/
+*.pyc

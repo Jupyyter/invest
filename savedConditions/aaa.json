@@ -1,0 +1,58 @@
+{
+  "name": "aaa",
+  "clauses": [
+    {
+      "left": {
+        "type": "qhAgo",
+        "tf": "",
+        "mult": 1,
+        "n": 0
+      },
+      "op": ">",
+      "right": {
+        "type": "avg",
+        "avgType": "close",
+        "period": 20,
+        "n": 0,
+        "mult": 1,
+        "tf": ""
+      }
+    },
+    {
+      "join": "and",
+      "left": {
+        "type": "close",
+        "n": 0,
+        "mult": 1,
+        "tf": ""
+      },
+      "op": ">",
+      "right": {
+        "type": "avg",
+        "avgType": "close",
+        "period": 20,
+        "n": 0,
+        "mult": 1,
+        "tf": ""
+      }
+    },
+    {
+      "join": "or",
+      "left": {
+        "type": "close",
+        "n": 0,
+        "mult": 1,
+        "tf": ""
+      },
+      "op": ">",
+      "right": {
+        "type": "avg",
+        "avgType": "close",
+        "period": 20,
+        "n": 0,
+        "mult": 1,
+        "tf": ""
+      }
+    }
+  ]
+}
