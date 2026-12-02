@@ -46,8 +46,9 @@ sys.path.insert(0, BASE_DIR)
 try:
     from engine import PH, PL
     from market_data import BASE_STEP, NO_KEY_TEXT, DataError, MarketData, iso, parse_period, utc_ts
-    from strategy import (OBJECTS, PROPERTIES, VARIABLES, StrategyRun, UNIT_SECONDS, base_for, clean_joins,
-                          condition_steps, conditions_hash, normalize_clauses, tf_text, trade_stats, validate_clauses)
+    from strategy import (DEFAULT_TRADE, OBJECTS, PCT_PROPS, PROPERTIES, VARIABLES, StrategyRun, UNIT_SECONDS, base_for,
+                          clean_joins, clean_trade, condition_steps, conditions_hash, normalize_clauses, tf_text,
+                          trade_stats, trade_steps, validate_clauses)
 except ImportError as e:
     print("\nA program file is missing: %s" % e)
     print("Keep these five files together in one folder:")
@@ -78,6 +79,7 @@ DEFAULT_SETTINGS = {
     "stock_regular_hours": True,    # stocks: only 09:30-16:00 New York time
     "warmup_candles": 600,          # candles processed before the visible period so statistics exist
     "W": 200, "M": 10, "K": 2,      # statistics window, minimum segments per direction, giant multiplier
+    "band_rule": "clean",           # "clean": a band moves only with a pivot outside it; "v8": every pivot is the reference
 }
 
 
@@ -102,8 +104,8 @@ class Settings(dict):
             pass
 
     def engine_signature(self):
-        return "%s|%s|%s|%s|%s|%s" % (self["gap_policy"], self["stock_regular_hours"], self["warmup_candles"],
-                                      self["W"], self["M"], self["K"])
+        return "%s|%s|%s|%s|%s|%s|%s" % (self["gap_policy"], self["stock_regular_hours"], self["warmup_candles"],
+                                         self["W"], self["M"], self["K"], self["band_rule"])
 
 
 settings = Settings().load()
@@ -159,7 +161,30 @@ def _piv_dict(e, p):
             "bav": p.b_avail, "thr": p.threshold, "adj": p.adjusted, "giant": p.giant, "U": _pct(p.U),
             "sw": _pct(p.swing), "sp": p.span, "sess": p.session, "o": p.src.order,
             "ctx": None if p.ctx_created is None else round(p.ctx_created.value, 8),
-            "adjna": p.adj_unavailable}
+            "adjna": p.adj_unavailable, "inb": p.in_band}
+
+
+def _band_dict(e, bd):
+    """A tolerance band, with the moments (candle times) at which it was in use and its members."""
+    ts = e.ts
+    return {"id": bd.id, "k": bd.kind, "base": bd.base, "lo": bd.low, "hi": bd.high, "b": _pct(bd.b), "bav": bd.b_avail,
+            "t": ts[bd.src.idx], "src": bd.src.id, "made": ts[bd.made_idx], "st": bd.state, "sess": bd.session,
+            "spans": [[ts[a], None if z is None else ts[z]] for a, z in bd.spans],
+            "w": None if bd.width_idx is None else ts[bd.width_idx],
+            # every pivot that landed in it: when it was accepted and when it turned false (or None)
+            "mem": [[ts[m.acc_idx], None if m.inv_idx is None else ts[m.inv_idx]] for m in bd.members_all]}
+
+
+def _bands_from(e, first):
+    """Bands made in the period or still in use when it starts."""
+    if first >= len(e.ts):
+        return []
+    t0 = e.ts[first]
+    out = []
+    for bd in e.bands:
+        if bd.src.idx >= first or any(z is None or e.ts[z] >= t0 for _a, z in bd.spans):
+            out.append(_band_dict(e, bd))
+    return out
 
 
 def _stats_now(e):
@@ -227,12 +252,14 @@ def view_request(body):
     invest = _num(body.get("invest"), 100.0)
     if not invest > 0:
         invest = 100.0
-    check_pct = int(_num(body.get("check"), 30, 0, 90))
     download = body.get("download") if body.get("download") in ("ask", "yes", "no") else "ask"
 
+    trade = clean_trade(body.get("trade"))
     is_stock = md.is_stock(symbol)
     all_conds = [c for ch in charts for c in ch["conds"]]
     steps = set(ch["step"] for ch in charts) | condition_steps(all_conds)
+    if sim and all_conds:
+        steps |= trade_steps(trade)
     by_base = {}
     for s in steps:
         by_base.setdefault(base_for(s, is_stock), []).append(s)
@@ -293,10 +320,10 @@ def view_request(body):
     # the version changes only when the request or the stored candles change (not with the clock)
     key = json.dumps([symbol, period_type, period_val, [c["step"] for c in charts], sim,
                       [conditions_hash(c["conds"]) for c in charts] if sim else "", invest if sim else 0,
-                      check_pct if sim else 0, settings.engine_signature(), sigs])
+                      trade if sim else "", settings.engine_signature(), sigs])
     version = hashlib.md5(key.encode("utf-8")).hexdigest()[:16]
-    return {"symbol": symbol, "label": label, "charts": charts, "sim": sim, "invest": invest,
-            "check_pct": check_pct, "is_stock": is_stock, "bases": bases, "start": start, "end": end_eff,
+    return {"symbol": symbol, "label": label, "charts": charts, "sim": sim, "invest": invest, "trade": trade,
+            "is_stock": is_stock, "bases": bases, "start": start, "end": end_eff,
             "live": live, "version": version, "asked": asked, "download": download, "missing": missing,
             "starts": starts}
 
@@ -329,7 +356,7 @@ def compute_view(rq):
         rows[base] = md.store.load(rq["symbol"], base, b["load_from"], rq["end"])
     run = StrategyRun([(c["step"], c["conds"]) for c in rq["charts"]], rq["is_stock"], settings,
                       invest=rq["invest"], trade_from=rq["bases"][base_for(rq["charts"][-1]["step"], rq["is_stock"])]["start"],
-                      simulate=rq["sim"], starts=rq["starts"])
+                      simulate=rq["sim"], starts=rq["starts"], trade=rq["trade"])
     for c in rq["charts"]:
         base = run.base_of[c["step"]]
         r = rows[base]
@@ -345,7 +372,6 @@ def compute_view(rq):
         run.flush()
 
     charts = []
-    firsts = []
     for c in rq["charts"]:
         base = run.base_of[c["step"]]
         e = run.series[c["step"]].eng
@@ -353,7 +379,6 @@ def compute_view(rq):
         n = len(e.ts)
         if first >= n:
             raise DataError("No closed %s candle in this period yet." % c["tf"])
-        firsts.append(first)
         feeder = run.feeders[base]
         charts.append({
             "tf": c["tf"], "step": c["step"], "base": base, "conds": [x["name"] for x in c["conds"]],
@@ -361,6 +386,7 @@ def compute_view(rq):
             "sessions": [e.ts[i] for i in range(first + 1, n) if e.sess[i] != e.sess[i - 1]],
             "extremes": [_ext_dict(e, x) for x in e.extremes if x.idx >= first],
             "pivots": [_piv_dict(e, p) for p in e.pivots if p.idx >= first],
+            "bands": _bands_from(e, first),
             "now": _stats_now(e), "engine_start": e.ts[0], "warmup": first,
             "quality": {"gaps": feeder.gaps, "invalid": feeder.invalid, "policy": settings["gap_policy"],
                         "restart": feeder.mode, "inconsistencies": len(e.inconsistencies),
@@ -371,32 +397,27 @@ def compute_view(rq):
                "sim": None}
     if rq["sim"]:
         e = run.dec.eng
-        first = firsts[-1]
-        nd = len(e.ts) - first
-        split_ts = None
-        if rq["check_pct"] > 0 and nd >= 10:
-            split_ts = e.ts[first + min(nd - 1, int(nd * (100 - rq["check_pct"]) / 100.0))]
         trades = []
         for t in run.trades:
-            trades.append({"entry_ts": t["entry_ts"], "entry": t["entry"], "sl": t["sl"], "tp": t["tp"],
+            trades.append({"side": t["side"], "entry_ts": t["entry_ts"], "entry": t["entry"], "sl": t["sl"], "tp": t["tp"],
+                           "tp_pct": t["tp_pct"], "sl_pct": t["sl_pct"],
                            "exit_ts": t["exit_ts"], "exit": t["exit"], "reason": t["reason"],
-                           "pnl": round(t["pnl"], 4),
-                           "part": "check" if split_ts is not None and t["entry_ts"] >= split_ts else "tune"})
+                           "pnl": round(t["pnl"], 4), "both": t["both"]})
         pos = None
         if run.pos is not None:
             p = run.pos
-            pos = {"entry_ts": p["entry_ts"], "entry": p["entry"], "sl": p["sl"], "tp": p["tp"],
-                   "open_pnl": round(p["units"] * e.c[-1] - rq["invest"], 2)}
+            move = e.c[-1] - p["entry"] if p["side"] == "long" else p["entry"] - e.c[-1]
+            pos = {"side": p["side"], "entry_ts": p["entry_ts"], "entry": p["entry"], "sl": p["sl"], "tp": p["tp"],
+                   "open_pnl": round(p["units"] * move, 2)}
         payload["sim"] = {
-            "trades": trades, "open": pos, "split_ts": split_ts, "check_pct": rq["check_pct"],
+            "trades": trades, "open": pos, "trade": run.trade, "invest": rq["invest"], "skipped": run.skipped,
+            "exit_candles": run.dec_base,
             "tfs": sorted(set(tf_text(s) for s in run.series)),
-            # how far the buy check got, chart by chart (only counted while no position was open)
+            # how far the entry check got, chart by chart (only counted while no trade was open)
             "funnel": {"checks": run.checks,
                        "charts": [{"tf": c["tf"], "conds": len(c["conds"]), "passed": run.passed[i]}
                                   for i, c in enumerate(rq["charts"])]},
-            "stats": {"all": trade_stats(trades),
-                      "tune": trade_stats([t for t in trades if t["part"] == "tune"]),
-                      "check": trade_stats([t for t in trades if t["part"] == "check"])},
+            "stats": trade_stats(trades),
         }
     return payload, run
 
@@ -450,7 +471,7 @@ def forming_all(rq, run):
 # --------------------------------------------------------------------------
 # Projects on disk: the symbol, the period, the charts and what is ticked on each
 # --------------------------------------------------------------------------
-LAYER_NAMES = ("zigzag", "pivots", "falsePivots", "quick", "falseQuick", "volume", "asof")
+LAYER_NAMES = ("zigzag", "pivots", "falsePivots", "quick", "falseQuick", "bands", "volume", "asof")
 
 
 def clean_project(data):
@@ -476,7 +497,7 @@ def clean_project(data):
     return {"symbol": str(data.get("symbol") or "BINANCE:BTCUSDC")[:60],
             "label": str(data.get("label") or "")[:60],
             "period_type": ptype, "period_val": str(data.get("period_val") or "")[:20],
-            "invest": _num(data.get("invest"), 100.0, 0.01), "check": int(_num(data.get("check"), 30, 0, 90)),
+            "invest": _num(data.get("invest"), 100.0, 0.01), "trade": clean_trade(data.get("trade")),
             "charts": charts, "show": show, "selected": int(_num(data.get("selected"), 0, 0, len(charts) - 1))}
 
 
@@ -503,7 +524,7 @@ def get_ui():
         page = f.read()
     info = {"objects": [{"id": o[0], "label": o[1], "help": o[2]} for o in OBJECTS],
             "properties": [{"id": p[0], "label": p[1], "help": p[2]} for p in PROPERTIES],
-            "variables": VARIABLES}
+            "variables": VARIABLES, "percent": list(PCT_PROPS), "default_trade": DEFAULT_TRADE}
     page = page.replace("/*__VALUES__*/{}", json.dumps(info))
     return Response(page, mimetype="text/html; charset=utf-8")
 
@@ -584,7 +605,7 @@ def api_settings():
                     "stock_source": md.sources[md.stock_source()].title, "stock_delay_min": alp.delay() // 60,
                     "alpaca_check": check, "gap_policy": settings["gap_policy"],
                     "stock_regular_hours": bool(settings["stock_regular_hours"]),
-                    "W": settings["W"], "M": settings["M"], "K": settings["K"],
+                    "W": settings["W"], "M": settings["M"], "K": settings["K"], "band_rule": settings["band_rule"],
                     "warmup_candles": settings["warmup_candles"]})
 
 

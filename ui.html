@@ -25,8 +25,8 @@
         .tf-group { display: flex; align-items: center; background: #2B2B43; padding: 5px 10px; border-radius: 5px; border: 1px solid #434651; gap: 8px;}
         .tf-label { color: #a3a6af; font-size: 12px; font-weight: bold; letter-spacing: 0.5px; margin-right: 2px;}
 
-        #period-type, #period-val-day, #period-val-week, #period-val-month, #period-val-year, #candle-num, #candle-unit, #invest-amount, #check-pct { padding: 6px; border-radius: 4px; border: 1px solid #434651; background: #131722; color: white; font-size: 15px; outline: none; cursor: pointer;}
-        #candle-num, #invest-amount, #period-val-year, #period-val-day, #period-val-week, #period-val-month, #check-pct { text-align: center; }
+        #period-type, #period-val-day, #period-val-week, #period-val-month, #period-val-year, #candle-num, #candle-unit, #invest-amount { padding: 6px; border-radius: 4px; border: 1px solid #434651; background: #131722; color: white; font-size: 15px; outline: none; cursor: pointer;}
+        #candle-num, #invest-amount, #period-val-year, #period-val-day, #period-val-week, #period-val-month { text-align: center; }
 
         .price-container { background: #2B2B43; padding: 8px 15px; border-radius: 5px; border: 1px solid #434651; font-size: 1em; }
         .price { font-size: 1.2em; font-weight: bold; }
@@ -50,10 +50,8 @@
         #sim-stats-wrapper { display: none; flex-direction: column; align-items: center; margin-bottom: 15px;}
         #sim-stats { background: rgba(41, 98, 255, 0.1); padding: 10px 20px; border-radius: 5px; border: 1px solid #2962FF; font-size: 1.05em; width: fit-content; }
         #sim-stats table { border-collapse: collapse; }
-        #sim-stats td, #sim-stats th { padding: 3px 14px; text-align: right; }
+        #sim-stats td, #sim-stats th { padding: 3px 18px; text-align: center; }
         #sim-stats th { color: #a3a6af; font-size: 0.75em; text-transform: uppercase; letter-spacing: 1px; font-weight: normal; }
-        #sim-stats td:first-child, #sim-stats th:first-child { text-align: left; color: #a3a6af; font-size: 0.85em; text-transform: uppercase; letter-spacing: 1px; }
-        #sim-stats tr.total td { border-top: 1px solid #434651; font-weight: bold; }
         .stat-value { font-weight: bold; }
         .sim-subtitle { font-size: 0.85em; color: #FFEB3B; margin-top: 5px; font-weight: bold; max-width: 1100px; }
         .sim-note { font-size: 0.8em; color: #a3a6af; margin-top: 4px; max-width: 1100px; }
@@ -107,23 +105,58 @@
         .saved-desc { font-size: 0.78em; color: #a3a6af; margin-top: 2px; }
         .saved-editor { margin-top: 8px; padding: 10px; background: #1b1e2e; border: 1px solid #434651; border-radius: 4px; }
 
-        #glossary { width: 100%; margin: 0; text-align: left; color: #d1d4dc; }
-        #glossary h2 { font-size: 1.25em; margin: 0 0 4px 0; color: #d1d4dc; }
-        #glossary .gl-intro { color: #a3a6af; font-size: 0.85em; margin-bottom: 14px; }
-        .gl-grid { display: grid; grid-template-columns: repeat(auto-fill, minmax(420px, 1fr)); gap: 14px; }
-        .gl-card { background: #1b1e2e; border: 1px solid #2f3245; border-radius: 6px; padding: 12px 14px; }
-        .gl-card h3 { margin: 0 0 8px 0; font-size: 0.95em; color: #FFD600; letter-spacing: 0.3px; }
-        .gl-card dl { margin: 0; display: grid; grid-template-columns: fit-content(40%) 1fr; column-gap: 12px; row-gap: 5px; font-size: 0.82em; line-height: 1.45; }
-        .gl-card dt { font-family: Consolas, Menlo, monospace; color: #d1d4dc; font-weight: bold; }
-        .gl-card dd { margin: 0; color: #a3a6af; }
-        .gl-card dd b { color: #d1d4dc; font-weight: normal; }
-        .gl-sub { grid-column: 1 / -1; color: #64b5f6; font-size: 0.95em; margin-top: 6px; font-weight: bold; }
-        .gl-wide { grid-column: 1 / -1; }
-        .gl-cols { columns: 2 460px; column-gap: 28px; margin-top: 4px; }
-        .gl-group { break-inside: avoid; margin-bottom: 12px; }
-        .gl-group h4 { margin: 0 0 5px 0; font-size: 0.8em; color: #a3a6af; font-weight: bold; text-transform: uppercase; letter-spacing: 0.5px; }
-        .gl-for { color: #6c7086; font-size: 0.92em; margin-top: 1px; }
-        .gl-dot { display: inline-block; width: 9px; height: 9px; border-radius: 50%; margin-right: 4px; vertical-align: middle; }
+        /* Transaction management */
+        .trade-summary { font-size: 13px; color: #d1d4dc; font-family: Consolas, Menlo, monospace; white-space: nowrap; }
+        .trade-summary .long { color: #26a69a; font-weight: bold; }
+        .trade-summary .short { color: #CE93D8; font-weight: bold; }
+        .trade-summary.err { color: #ff5252; }
+        .trade-box { max-width: 980px; }
+        .trade-row { display: flex; align-items: center; gap: 10px; flex-wrap: wrap; padding: 12px 0; border-top: 1px solid #343850; }
+        .trade-label { color: #a3a6af; font-size: 12px; font-weight: bold; letter-spacing: 0.5px; min-width: 130px; }
+        .trade-help { color: #8b8fa3; font-size: 12px; line-height: 1.4; flex: 1 1 260px; }
+        .trade-row select, .trade-row input { padding: 6px; border-radius: 4px; background: #131722; color: white; border: 1px solid #434651; font-size: 14px; }
+        #invest-amount { width: 100px; }
+        .dollar { color: #26a69a; font-weight: bold; margin-right: -6px; }
+        .seg { display: inline-flex; border: 1px solid #434651; border-radius: 5px; overflow: hidden; }
+        .seg button { padding: 7px 20px; border: none; background: #131722; color: #a3a6af; font-weight: bold; font-size: 14px; cursor: pointer; letter-spacing: 0.5px; }
+        .seg button + button { border-left: 1px solid #434651; }
+        .seg button.on[data-side=long] { background: #26a69a; color: white; }
+        .seg button.on[data-side=short] { background: #8E24AA; color: white; }
+        .leg-mode { min-width: 150px; }
+        .leg-pct { width: 80px; text-align: center; }
+        .leg-body { display: inline-flex; align-items: center; gap: 6px; flex-wrap: wrap; }
+        .leg-row .operand select, .leg-row .operand input { padding: 5px; font-size: 13px; }
+        .trade-preview { margin-top: 4px; padding: 10px 12px; border-radius: 5px; background: #1b1e2e; border: 1px solid #2f3245; color: #a3a6af;
+                         font-size: 13px; line-height: 1.6; }
+        .trade-preview b { color: #d1d4dc; }
+        .trade-preview .win { color: #26a69a; }
+        .trade-preview .loss { color: #ef5350; }
+        .stat-value.goal { color: #26a69a; }
+
+        /* bands in the candle box */
+        .legend .lg-band { font-weight: bold; }
+        .legend .lg-band.ph { color: #FFB74D; }
+        .legend .lg-band.pl { color: #64b5f6; }
+
+        /* Definitions (menu): numbered groups, a name on the left and its definition on the right */
+        #definitions { width: 100%; margin: 0; text-align: left; color: #d1d4dc; }
+        .def-intro { color: #a3a6af; font-size: 0.86em; line-height: 1.5; margin-bottom: 14px; max-width: 1100px; }
+        .def-intro b { color: #d1d4dc; }
+        .def-cols { columns: 2 540px; column-gap: 14px; }
+        .def-group { break-inside: avoid; background: #1b1e2e; border: 1px solid #2f3245; border-radius: 6px; padding: 10px 14px 8px 14px; margin: 0 0 14px 0; }
+        .def-group h3 { display: flex; align-items: center; gap: 9px; margin: 0 0 6px 0; font-size: 0.95em; color: #FFD600; letter-spacing: 0.3px; }
+        .def-num { display: inline-flex; align-items: center; justify-content: center; min-width: 22px; height: 22px; padding: 0 4px; box-sizing: border-box;
+                   border-radius: 4px; background: #2B2B43; border: 1px solid #434651; color: #d1d4dc; font-size: 12px; }
+        .def-note { color: #8b8fa3; font-size: 0.8em; line-height: 1.45; margin: 0 0 4px 0; }
+        .def-note b { color: #d1d4dc; }
+        .def-row { display: grid; grid-template-columns: 175px 1fr; column-gap: 14px; padding: 6px 0; border-top: 1px dashed #2f3245; font-size: 0.83em; line-height: 1.5; }
+        .def-name { color: #e8eaf0; font-weight: bold; }
+        .def-name::after { content: ":"; color: #6c7086; }
+        .def-text { color: #a3a6af; }
+        .def-text b { color: #d1d4dc; }
+        .def-text code { font-family: Consolas, Menlo, monospace; font-size: 0.95em; color: #e8eaf0; background: #131722; border: 1px solid #2f3245;
+                         border-radius: 3px; padding: 0 4px; white-space: nowrap; }
+        .def-dot { display: inline-block; width: 9px; height: 9px; border-radius: 50%; margin-right: 6px; vertical-align: middle; }
 
         #engine-line { margin: 10px auto 0 auto; width: 97%; font-size: 12px; color: #a3a6af; line-height: 1.6; font-family: Consolas, Menlo, monospace; }
         #engine-line b { color: #d1d4dc; font-weight: normal; }
@@ -284,7 +317,7 @@
         <div id="project-list"></div>
         <div class="drawer-bottom">
             <button class="drawer-item" id="sources-toggle" title="Where crypto and stock candles come from, and the keys for stocks"><span class="src-dot" id="src-dot"></span>Data sources</button>
-            <button class="drawer-item" id="glossary-toggle">What everything means</button>
+            <button class="drawer-item" id="definitions-toggle">Definitions</button>
         </div>
     </div>
 
@@ -316,13 +349,9 @@
             </div>
 
             <div class="sim-controls-group">
-                <span class="tf-label">INVEST:</span>
-                <span style="color: #26a69a; font-weight: bold;">$</span>
-                <input type="number" id="invest-amount" value="100" min="1" style="width: 80px;">
+                <button id="trade-toggle" class="panel-toggle" title="How each simulated trade is opened and closed">Transaction management</button>
+                <span id="trade-summary" class="trade-summary"></span>
                 <button id="sim-btn">Simulate Strategy</button>
-                <span class="tf-label" title="The last part of the period is kept aside as a check. Tune conditions on the first part only.">CHECK LAST</span>
-                <input type="number" id="check-pct" value="30" min="0" max="90" style="width: 50px;" title="The last part of the period is kept aside as a check. Tune conditions on the first part only.">
-                <span class="tf-label">%</span>
             </div>
         </div>
         <div class="controls">
@@ -333,6 +362,7 @@
                 <label><input type="checkbox" data-layer="falsePivots"><span class="swatch" style="background:#9e9e9e"></span>False pivots</label>
                 <label><input type="checkbox" data-layer="quick"><span class="swatch" style="background:#2196F3"></span>Quick extremes</label>
                 <label><input type="checkbox" data-layer="falseQuick"><span class="swatch" style="background:#787b86"></span>False extremes</label>
+                <label title="The tolerance bands (PH band orange, PL band blue) in use at the candle under the mouse; without the mouse, at the pinned candle or the newest one."><input type="checkbox" data-layer="bands" checked><span class="swatch" style="background:linear-gradient(90deg,#FF9800 50%,#2196F3 50%)"></span>Bands</label>
                 <label><input type="checkbox" data-layer="volume" checked><span class="swatch" style="background:#5d6070"></span>Volume</label>
                 <label title="Click a candle to pin it. With this on, each chart shows only what the engine knew at the close of the candle pinned on it."><input type="checkbox" data-layer="asof">As known at pinned candle</label>
             </div>
@@ -352,7 +382,7 @@
                 </select>
             </div>
 
-            <button id="builder-toggle" class="panel-toggle">Conditions</button>
+            <button id="builder-toggle" class="panel-toggle" title="When a trade is opened: the conditions this chart must pass">Entry conditions</button>
 
             <span id="remove-group">
                 <button id="remove-chart-btn" class="panel-toggle plain" title="Removes the chart of the open tab">Remove chart</button>
@@ -388,21 +418,22 @@
         </div>
     </div></div>
 
-    <div id="builder-panel" class="modal-overlay"><div class="modal-box" role="dialog" aria-modal="true" aria-label="Conditions">
-        <div class="modal-head"><span class="modal-title">Conditions</span><button class="modal-close" title="Close" aria-label="Close"><svg viewBox="0 0 14 14" aria-hidden="true"><path d="M2.5 2.5 L11.5 11.5 M11.5 2.5 L2.5 11.5" stroke="currentColor" stroke-width="2" stroke-linecap="round" fill="none"/></svg></button></div>
+    <div id="builder-panel" class="modal-overlay"><div class="modal-box" role="dialog" aria-modal="true" aria-label="Entry conditions">
+        <div class="modal-head"><span class="modal-title">Entry conditions</span><button class="modal-close" title="Close" aria-label="Close"><svg viewBox="0 0 14 14" aria-hidden="true"><path d="M2.5 2.5 L11.5 11.5 M11.5 2.5 L2.5 11.5" stroke="currentColor" stroke-width="2" stroke-linecap="round" fill="none"/></svg></button></div>
         <div class="modal-body">
         <div class="panel-col">
             <h3>Create condition</h3>
             <div class="hint">
+                Entry conditions decide <b>when</b> a trade is opened; <b>how</b> it is opened and closed (LONG or SHORT, TP, SL) is set in Transaction management.<br>
                 A condition is a list of rules. Between two rules there is a block: <b>AND</b> (both must be true) or <b>OR</b> (one of them is enough); choose it in the block. AND is done before OR: <b>A AND B OR C</b> means (A AND B) OR C. Nothing is saved until you press Save.<br>
-                Each value is chosen in two boxes: <b>what</b> (Candle, Quick Low, Quick High, Local Low, Local High) and <b>which property</b> of it
+                Each value is chosen in two boxes: <b>what</b> (Candle, Quick Low, Quick High, Pivot Low, Pivot High) and <b>which property</b> of it
                 (Close, Price, Swing, Span...).<br>
-                <b>[n]</b>: for a candle, n candles back (0 = the candle that just closed); for quick and local lows/highs,
+                <b>[n]</b>: for a candle, n candles back (0 = the candle that just closed); for quick and pivot lows/highs,
                 0 = the latest, 1 = the one before, and so on. Statistics have no [n]. A value that does not exist yet makes the rule false.<br>
                 The small blue box before each value is its <b>candle size</b>: type 1m, 5m, 15m, 1h, 1d... or leave it empty to use the candle size of the chart the condition is ticked on.
                 A bigger candle counts only after it has closed.<br>
                 <b>&times;</b> multiplies the value (e.g. 0.7 = 70% of it). <b>Avg</b> averages the latest N values of something.
-                Everything is explained in the menu (three lines, top left), under "What everything means".
+                Every value is defined in the menu (three lines, top left), under "Definitions".
             </div>
             <input type="text" id="cond-name" placeholder="Condition name (this will be the file name)" maxlength="60">
             <div id="rules-box"></div>
@@ -415,178 +446,247 @@
         <div class="panel-col">
             <h3>Saved conditions <button class="small-btn" id="refresh-cond-btn">&#8635; Refresh</button></h3>
             <div class="hint">The ticks belong to the chart of the open tab, <b id="saved-for"></b>; every chart has its own ticks.
-                A BUY happens only when every chart agrees, checked from the left chart to the right one: on each chart ALL its ticked conditions must be true.
+                A trade is opened only when every chart agrees, checked from the left chart to the right one: on each chart ALL its ticked conditions must be true.
                 Use View / Edit to see or change the rules of a saved condition.</div>
             <div id="saved-list"></div>
         </div>
         </div>
     </div></div>
 
-    <div id="glossary-panel" class="modal-overlay"><div class="modal-box" role="dialog" aria-modal="true" aria-label="What everything means">
-        <div class="modal-head"><span class="modal-title">What everything means</span><button class="modal-close" title="Close" aria-label="Close"><svg viewBox="0 0 14 14" aria-hidden="true"><path d="M2.5 2.5 L11.5 11.5 M11.5 2.5 L2.5 11.5" stroke="currentColor" stroke-width="2" stroke-linecap="round" fill="none"/></svg></button></div>
+    <div id="trade-panel" class="modal-overlay"><div class="modal-box trade-box" role="dialog" aria-modal="true" aria-label="Transaction management">
+        <div class="modal-head"><span class="modal-title">Transaction management</span><button class="modal-close" title="Close" aria-label="Close"><svg viewBox="0 0 14 14" aria-hidden="true"><path d="M2.5 2.5 L11.5 11.5 M11.5 2.5 L2.5 11.5" stroke="currentColor" stroke-width="2" stroke-linecap="round" fill="none"/></svg></button></div>
         <div class="modal-body">
-        <div id="glossary">
-            <div class="gl-intro">Times on the page are UTC (Romania is UTC+2 in winter, UTC+3 in summer). Percentages are written as percent: 0.42 means 0.42%.</div>
-        <div class="gl-grid">
-
-            <div class="gl-card">
-                <h3>The ideas behind the chart</h3>
-                <dl>
-                    <dt>Quick Low (QL)</dt><dd>A candle whose low is lower than the candles around it: a small turning point down. <b>Quick High (QH)</b> is the same upwards.</dd>
-                    <dt>Type 1 / 2</dt><dd>Type 1 is found one candle after it, type 2 two candles after it. Type 1 turns are sharper.</dd>
-                    <dt>Waiting</dt><dd>The newest quick extreme. There is always exactly one.</dd>
-                    <dt>Confirmed</dt><dd>An opposite quick extreme came after it (a high after a low, or a low after a high).</dd>
-                    <dt>False</dt><dd>Two of the same kind came in a row: the weaker one is false (for lows the higher one, for highs the lower one). If they are exactly equal, the newer one is "false equal".</dd>
-                    <dt>Local Low / High</dt><dd>Also called <b>pivots (PL / PH)</b>: the important turning points, chosen from the quick extremes. A new local high must reach the previous local high; a new local low must reach the previous local low (both with the band's tolerance). They always alternate low, high, low...</dd>
-                    <dt>Swing</dt><dd>Size of a move between two turning points, in %: bigger price / smaller price - 1. Measured the same way up and down.</dd>
-                    <dt>Span</dt><dd>Number of candles between two turning points.</dd>
-                    <dt>Statistics</dt><dd>Averages of the recent swings and spans (moves inside the last 200 candles, at least 10 each way, without the smallest and the largest one). Until there are 10 moves each way they are empty and the band is off.</dd>
-                    <dt>Band (b)</dt><dd>Tolerance: half the average candle amplitude. A new local high may stay below the previous one by this much and still count (same for lows).</dd>
-                    <dt>Giant</dt><dd>A move bigger than average + 2 &times; deviation. After a giant move, the next opposite local low/high is compared with a closer, <b>adjusted reference</b> so the structure does not freeze.</dd>
-                    <dt>Start over</dt><dd>Crypto: after missing candles. Stocks: at every market open. The engine forgets the old structure and builds a new one; values never look back across it.</dd>
-                </dl>
+        <div class="panel-col">
+            <div class="hint">
+                How each simulated trade is made. A trade is opened at the close of a candle of the right-most chart, when every chart's entry conditions are true,
+                and it is closed only when the price reaches <b>TP</b> (a win) or <b>SL</b> (a loss), whichever comes first. One trade at a time.
+                Changes apply at once and are saved with the project.
             </div>
-
-            <div class="gl-card">
-                <h3>Labels and colours on the chart</h3>
-                <dl>
-                    <dt><span class="gl-dot" style="background:#2196F3"></span>QL1 QL2</dt><dd>Quick low, type 1 or 2 (blue dot under the candle).</dd>
-                    <dt><span class="gl-dot" style="background:#FF9800"></span>QH1 QH2</dt><dd>Quick high, type 1 or 2 (orange dot above the candle).</dd>
-                    <dt><span class="gl-dot" style="background:#787b86"></span>...F</dt><dd>False quick extreme. <b>...F=</b> false because exactly equal to the one kept.</dd>
-                    <dt><span class="gl-dot" style="background:#FFD600"></span>PL / PH</dt><dd>Local low (arrow up, under the candle) / local high (arrow down, above).</dd>
-                    <dt>&nbsp; i</dt><dd>Intermediate: put between two local highs (the lowest quick low between them) or between two local lows (the highest quick high).</dd>
-                    <dt>&nbsp; b</dt><dd>Accepted thanks to the band: it did not quite reach the previous one.</dd>
-                    <dt>&nbsp; a</dt><dd>Compared with an adjusted reference (after a giant move).</dd>
-                    <dt><span class="gl-dot" style="background:#FF4081"></span>&nbsp; G</dt><dd>Giant: the move to it was bigger than the giant limit (pink).</dd>
-                    <dt><span class="gl-dot" style="background:#9e9e9e"></span>&nbsp; F</dt><dd>At the end of a pivot label: it became false later, because the quick extreme under it became false (grey).</dd>
-                    <dt>PL=F PH=F</dt><dd>Exactly equal to the previous one: recorded, but not used.</dd>
-                    <dt>Example</dt><dd><b>PHG</b> = local high with a giant move up to it. <b>PLbF</b> = local low accepted inside the band that later became false.</dd>
-                    <dt><span class="gl-dot" style="background:#FFFF00"></span>Zigzag</dt><dd>Yellow line joining the valid local lows and highs.</dd>
-                    <dt>Volume bars</dt><dd>At the bottom: amount traded; green if the candle closed up, red if down.</dd>
-                    <dt><span class="gl-dot" style="background:#2962FF"></span>BUY</dt><dd>Simulated buy at the candle's close. On the tabs with bigger candles the trades are gathered on the candle they happened in: <b>BUY x3</b> = three buys inside it.</dd>
-                    <dt>SELL SL</dt><dd>Stop loss: the price fell just below the latest local low.</dd>
-                    <dt>SELL TP</dt><dd>Take profit: the price rose by 2 &times; the risk (entry minus stop).</dd>
-                    <dt>SELL Struct</dt><dd>A new quick high was found, so it sold at that close. The number in brackets is the profit or loss.</dd>
-                    <dt><span class="gl-dot" style="background:#B388FF"></span>CHECK PART</dt><dd>Where the check part of the period starts (see Simulation).</dd>
-                </dl>
+            <div class="trade-row">
+                <span class="trade-label">DIRECTION</span>
+                <div class="seg" id="side-seg">
+                    <button data-side="long" title="Opened with a buy, closed with a sell: wins when the price rises">LONG</button>
+                    <button data-side="short" title="Opened with a sell, closed with a buy: wins when the price falls">SHORT</button>
+                </div>
+                <span class="trade-help" id="side-help"></span>
             </div>
-
-            <div class="gl-card">
-                <h3>Candle box (top left of the chart)</h3>
-                <dl>
-                    <dt>Date and time</dt><dd>When the candle started (UTC). It shows the candle under the mouse, the pinned one, or the newest one.</dd>
-                    <dt>O</dt><dd><b>Open</b>: price at the start of the candle.</dd>
-                    <dt>H</dt><dd><b>High</b>: highest price during the candle.</dd>
-                    <dt>L</dt><dd><b>Low</b>: lowest price during the candle.</dd>
-                    <dt>C</dt><dd><b>Close</b>: price at the end of the candle (green if above the open, red if below).</dd>
-                    <dt>Amplitude</dt><dd>(High - Low) / Low: how wide the candle was, in %.</dd>
-                    <dt>Variation</dt><dd>(Close - Open) / Open: how much it moved, in %; + up, - down.</dd>
-                    <dt>Volume</dt><dd>Amount traded during the candle (coins for crypto, shares for stocks).</dd>
-                    <dt>PINNED</dt><dd>You clicked this candle; click it again to unpin.</dd>
-                    <dt>still forming</dt><dd>The candle has not closed yet. The engine only uses closed candles.</dd>
-                    <dt>valid / false</dt><dd>Whether that local low/high is still part of the structure.</dd>
-                    <dt>direct</dt><dd>It became a local low/high by passing the test itself. <b>intermediate</b>: inserted (see i). <b>start-up</b>: one of the first ones after a start.</dd>
-                    <dt>known</dt><dd>When the engine found it (later than its candle).</dd>
-                    <dt>invalidated</dt><dd>When it became false.</dd>
-                    <dt>beyond / in band of / equal to ref</dt><dd>How it compared with the reference it had to reach; "adjusted, real X" means an adjusted reference was used instead of the real previous one, X.</dd>
-                    <dt>b</dt><dd>Band at that moment.</dd>
-                    <dt>GIANT (limit)</dt><dd>Its move was bigger than that limit; "next ref" is the adjusted reference it created.</dd>
-                    <dt>waiting / confirmed / found</dt><dd>For quick extremes: their state and when they were found.</dd>
-                </dl>
+            <div class="trade-row">
+                <span class="trade-label">POSITION VALUE</span>
+                <span class="dollar">$</span><input type="number" id="invest-amount" value="100" min="1" step="any">
+                <span class="trade-help">Money put into each trade. Only the profit and loss in money depend on it; wins and losses do not.</span>
             </div>
-
-            <div class="gl-card">
-                <h3>Lines under the chart (about the open tab)</h3>
-                <dl>
-                    <dt>up swing A &plusmn; D</dt><dd>Average move up (local low to local high) and how much moves usually differ from it.</dd>
-                    <dt>down swing</dt><dd>The same for moves down.</dd>
-                    <dt>span</dt><dd>Average number of candles those moves took.</dd>
-                    <dt>(N segments)</dt><dd>How many moves the averages used. "Not enough segments yet" means fewer than 10.</dd>
-                    <dt>band b</dt><dd>Current tolerance; "last N candles" is how many candles its average amplitude used. "off" until statistics exist.</dd>
-                    <dt>refs PH / PL</dt><dd>Prices the next local high and local low are compared with.</dd>
-                    <dt>adjusted ref</dt><dd>A closer reference in use after a giant move.</dd>
-                    <dt>settings W, M, K</dt><dd>W = statistics window (candles), M = minimum moves each way, K = giant multiplier.</dd>
-                    <dt>Data</dt><dd>Where the candles come from, which stored candles they are built from, when the engine started (and how many candles before the period it used to warm up), and gaps or market-open restarts.</dd>
-                </dl>
-            </div>
-
-            <div class="gl-card">
-                <h3>Controls</h3>
-                <dl>
-                    <dt>Menu (three lines)</dt><dd>Top left. Opens the list of saved projects; at its bottom are Data sources and What everything means.</dd>
-                    <dt>Project</dt><dd>Everything you set up: the symbol, the period, the charts with their candle sizes, the conditions ticked on each chart and what each chart shows. Type a name next to PROJECT (top of the page, beside the menu) and press <b>Save project</b>. While a saved project is open the button says <b>Update project</b> and replaces the saved one; a different name saves a second project. Projects are files in the folder savedProjects.</dd>
-                    <dt>+ New project</dt><dd>In the menu: starts again with one empty chart.</dd>
-                    <dt>Data sources</dt><dd>In the menu: the Alpaca keys for stocks. The dot is green when they are saved.</dd>
-                    <dt>ALL CHARTS</dt><dd>The part that is the same for every chart. It does not change when you open another tab.</dd>
-                    <dt>Search</dt><dd>Crypto (BTC, ETH, bitcoin...) comes from Binance; stocks (NVDA, NVIDIA, Apple...) from Alpaca. Press Enter or pick from the list.</dd>
-                    <dt>PERIOD</dt><dd>Which day, week, month or year to show, or all time.</dd>
-                    <dt>Price</dt><dd>The latest price.</dd>
-                    <dt>INVEST</dt><dd>Money put into each simulated trade.</dd>
-                    <dt>Simulate Strategy</dt><dd>Runs the simulation with the ticked conditions: buys only, no fees.</dd>
-                    <dt>CHECK LAST %</dt><dd>The last part of the period kept aside to check the conditions (0 = no check part).</dd>
-                    <dt>SHOW</dt><dd>What to draw. It is the same for every chart and is saved with the project.</dd>
-                    <dt>As known at pinned candle</dt><dd>Pin a candle on a chart (click it) and that chart shows only what the engine knew at the candle's close: what a live run would have seen then. Each chart has its own pinned candle.</dd>
-                    <dt>Tabs</dt><dd>Each chart has a tab above the chart area. Only one chart is on screen: click a tab to see its chart. The open tab is blue.</dd>
-                    <dt>+ Add chart</dt><dd>At the end of the tabs. Adds a chart (up to 4) with a smaller candle size, which you can change under CANDLE.</dd>
-                    <dt>SELECTED CHART</dt><dd>The part that belongs to the chart of the open tab. It changes when you open another tab.</dd>
-                    <dt>CANDLE</dt><dd>Candle size of the selected chart: a number and Min, Hour or Day.</dd>
-                    <dt>Conditions</dt><dd>Create and edit conditions, and tick the ones the selected chart must pass.</dd>
-                    <dt>Remove chart</dt><dd>Turns into <b>Yes</b> and <b>No</b>. Yes removes the chart of the open tab, No keeps it. One chart always stays.</dd>
-                    <dt>Recenter Camera</dt><dd>Fits the whole period back on screen.</dd>
-                    <dt>Yes / No under the charts</dt><dd>Before candles are downloaded, the program asks. <b>Yes</b> downloads them and keeps them on this computer (folder savedData), so the same question does not come back. <b>No</b> shows only what is already saved. A chart that is already loaded keeps receiving its newest candles without asking.</dd>
-                </dl>
-            </div>
-
-            <div class="gl-card">
-                <h3>Several charts</h3>
-                <dl>
-                    <dt>Order</dt><dd>The tabs always stand from the biggest candle size (left) to the smallest (right). Changing a candle size moves the tab to its place. Two charts cannot have the same size.</dd>
-                    <dt>Same period</dt><dd>All charts show the same symbol and period; only the candle size differs. Each chart has its own quick extremes, pivots and statistics.</dd>
-                    <dt>A tab</dt><dd>Shows the chart's place from the left, its candle size, its role, and the conditions ticked on it (yellow).</dd>
-                    <dt>Buying</dt><dd>Each time a candle of the right-most chart closes, the charts are checked from left to right. The left chart's ticked conditions must all be true; only then is the next chart checked, and so on. When the last chart agrees too, the buy is made there, at that close.</dd>
-                    <dt>Bigger candles</dt><dd>A chart only uses candles that have closed. While a 1h candle is still forming, the 1h chart answers with the last closed one.</dd>
-                    <dt>Nothing ticked</dt><dd>A chart without ticked conditions lets everything through. If no chart has a ticked condition, nothing is bought.</dd>
-                    <dt>Trades on the charts</dt><dd>BUY and SELL are drawn candle by candle on the right-most tab's chart. On the other tabs they are gathered on the candle they happened in.</dd>
-                    <dt>Selling</dt><dd>Follows the right-most chart: its new quick high, the take profit or the stop loss.</dd>
-                </dl>
-            </div>
-
-            <div class="gl-card">
-                <h3>Simulation results</h3>
-                <dl>
-                    <dt>Trades</dt><dd>Completed buy-and-sell rounds.</dd>
-                    <dt>Win rate</dt><dd>Share of trades that ended with a profit.</dd>
-                    <dt>Total P/L</dt><dd>Total profit (+) or loss (-) in money, with INVEST per trade.</dd>
-                    <dt>Tuning part</dt><dd>The first part of the period. Change your conditions looking only at this line.</dd>
-                    <dt>Check part</dt><dd>The last part (CHECK LAST %). Trust a condition only if this line holds up too: it shows how it does on data it was not adjusted to.</dd>
-                    <dt>Whole period</dt><dd>Both parts together.</dd>
-                    <dt>Open position</dt><dd>A buy not sold by the end of the period; it is not counted.</dd>
-                    <dt>How far the buy check got</dt><dd>How many candles were checked for a buy (only while nothing was bought), how many times each chart agreed, from left to right, and how many buys came out. It shows which chart blocks the most.</dd>
-                    <dt>Fewer than 20 trades</dt><dd>Too few to conclude anything.</dd>
-                </dl>
-            </div>
-
-            <div class="gl-card gl-wide">
-                <h3>Condition values</h3>
-                <dl style="margin-bottom:10px">
-                    <dt>How a value is built</dt><dd>[candle size] [what] [property] [n] &times; [multiplier], for example <b>5m Quick Low Swing %[0] &times; 1</b>:
-                        on 5-minute candles, the swing of the latest quick low.</dd>
-                    <dt>candle size box</dt><dd>The small blue box: which candle size the value is read from (1m, 5m, 1h, 1d...); empty = the candle size of the chart the condition is ticked on. A bigger candle counts only after it has closed.</dd>
-                    <dt>[n]</dt><dd>For a candle: n candles back (0 = the candle that just closed). For quick and local lows/highs: 0 = the latest, 1 = the one before, and so on (false ones are skipped; the latest quick one may still be waiting). Statistics have no [n].</dd>
-                    <dt>&times;</dt><dd>Multiplies the value: 0.7 = 70% of it.</dd>
-                    <dt>Number</dt><dd>A fixed number that you type (only on the right side of a rule).</dd>
-                    <dt>Avg ... (N)</dt><dd>Average of the latest N values: the last N closes, the last N quick lows, the swings of the last N local highs...</dd>
-                    <dt>&gt; &lt; &gt;= &lt;= == !=</dt><dd>Greater, less, greater or equal, less or equal, equal, not equal.</dd>
-                    <dt>AND / OR</dt><dd>The block between two rules. <b>AND</b>: both must be true. <b>OR</b>: one side is enough. AND is done before OR, so <b>A AND B OR C</b> means (A AND B) OR C: the condition is true when A and B are both true, or when C is true. In the list of saved conditions such groups are written in brackets.</dd>
-                    <dt>Missing value</dt><dd>If a value does not exist yet (not enough candles since the start, no quick low yet, statistics still empty), the rule is false and nothing is bought.</dd>
-                </dl>
-                <div class="gl-sub">What (first box)</div>
-                <dl id="gl-what" style="margin-bottom:10px"></dl>
-                <div class="gl-sub">Property (second box)</div>
-                <div id="gl-props" class="gl-cols"></div>
-            </div>
-
+            <div class="trade-row leg-row" id="tp-row"></div>
+            <div class="trade-row leg-row" id="sl-row"></div>
+            <div class="trade-preview" id="trade-preview"></div>
+            <div id="trade-msg" class="msg"></div>
         </div>
+        </div>
+    </div></div>
+
+    <div id="definitions-panel" class="modal-overlay"><div class="modal-box" role="dialog" aria-modal="true" aria-label="Definitions">
+        <div class="modal-head"><span class="modal-title">Definitions</span><button class="modal-close" title="Close" aria-label="Close"><svg viewBox="0 0 14 14" aria-hidden="true"><path d="M2.5 2.5 L11.5 11.5 M11.5 2.5 L2.5 11.5" stroke="currentColor" stroke-width="2" stroke-linecap="round" fill="none"/></svg></button></div>
+        <div class="modal-body">
+        <div id="definitions">
+            <div class="def-intro">
+                Every value comes from the candles sent by the data source (Binance for crypto, Alpaca for stocks), and each one is built only from the values above it.
+                <b>j</b> is a candle, <b>j&minus;1</b> the one before it, <b>j+1</b> the one after it. <b>O, H, L, C</b> are its Open, High, Low, Close.
+                Percent values are written as percent (0.42 = 0.42%). Times are UTC.
+            </div>
+            <div class="def-cols">
+
+            <section class="def-group">
+                <h3><span class="def-num">1</span>From the data source</h3>
+                <div class="def-row"><span class="def-name">Open</span><span class="def-text">Price of the first trade in the candle.</span></div>
+                <div class="def-row"><span class="def-name">High</span><span class="def-text">Highest traded price in the candle.</span></div>
+                <div class="def-row"><span class="def-name">Low</span><span class="def-text">Lowest traded price in the candle.</span></div>
+                <div class="def-row"><span class="def-name">Close</span><span class="def-text">Price of the last trade in the candle.</span></div>
+                <div class="def-row"><span class="def-name">Volume</span><span class="def-text">Amount traded in the candle (coins for crypto, shares for stocks).</span></div>
+                <div class="def-row"><span class="def-name">Time</span><span class="def-text">When the candle starts.</span></div>
+                <div class="def-row"><span class="def-name">Bigger candles</span><span class="def-text">Built from the stored 1-minute, 1-hour or 1-day candles inside them:
+                    <code>Open = first Open</code>, <code>High = highest High</code>, <code>Low = lowest Low</code>, <code>Close = last Close</code>, <code>Volume = sum</code>.
+                    Only closed candles are used. Stock candles start at 09:30 New York.</span></div>
+            </section>
+
+            <section class="def-group">
+                <h3><span class="def-num">2</span>One candle</h3>
+                <div class="def-row"><span class="def-name">Amplitude %</span><span class="def-text"><code>(H &minus; L) &divide; L &times; 100</code>. How wide the candle is.</span></div>
+                <div class="def-row"><span class="def-name">Variation %</span><span class="def-text"><code>(C &minus; O) &divide; O &times; 100</code>. Positive = it closed up, negative = it closed down.</span></div>
+            </section>
+
+            <section class="def-group">
+                <h3><span class="def-num">3</span>Between two turning points</h3>
+                <div class="def-note">A first point at price <b>a</b> on candle <b>ja</b>, then a second point at price <b>b</b> on candle <b>jb</b>.</div>
+                <div class="def-row"><span class="def-name">Swing %</span><span class="def-text"><code>(max(a, b) &divide; min(a, b) &minus; 1) &times; 100</code>. Size of the move, measured the same way up and down.</span></div>
+                <div class="def-row"><span class="def-name">Span</span><span class="def-text"><code>jb &minus; ja</code>: candles from the first point to the second.</span></div>
+            </section>
+
+            <section class="def-group">
+                <h3><span class="def-num">4</span>Quick Low and Quick High</h3>
+                <div class="def-note">Checked at every close.</div>
+                <div class="def-row"><span class="def-name"><i class="def-dot" style="background:#2196F3"></i>Quick Low (QL)</span><span class="def-text">A candle j whose Low is a small bottom, found by type 1 or type 2 below. Its price is <code>L[j]</code>.</span></div>
+                <div class="def-row"><span class="def-name">QL type 1</span><span class="def-text">Found at the close of j+1 when
+                    <code>L[j] &le; L[j&minus;2]</code>, <code>L[j] &le; L[j&minus;1]</code>, <code>L[j] &le; L[j+1]</code> and <code>H[j+1] &ge; H[j]</code>.</span></div>
+                <div class="def-row"><span class="def-name">QL type 2</span><span class="def-text">Found at the close of j+2 when
+                    <code>L[j] &le; L[j&minus;2], L[j&minus;1], L[j+1], L[j+2]</code> and <code>H[j+1] &le; H[j]</code>.</span></div>
+                <div class="def-row"><span class="def-name"><i class="def-dot" style="background:#FF9800"></i>Quick High (QH)</span><span class="def-text">A candle j whose High is a small top, found by type 1 or type 2 below. Its price is <code>H[j]</code>.</span></div>
+                <div class="def-row"><span class="def-name">QH type 1</span><span class="def-text">Found at the close of j+1 when
+                    <code>H[j] &ge; H[j&minus;2]</code>, <code>H[j] &ge; H[j&minus;1]</code>, <code>H[j] &ge; H[j+1]</code> and <code>L[j+1] &le; L[j]</code>.</span></div>
+                <div class="def-row"><span class="def-name">QH type 2</span><span class="def-text">Found at the close of j+2 when
+                    <code>H[j] &ge; H[j&minus;2], H[j&minus;1], H[j+1], H[j+2]</code> and <code>L[j+1] &ge; L[j]</code>.</span></div>
+                <div class="def-row"><span class="def-name">Order of checks</span><span class="def-text">Type 2 is checked only at a close where no type 1 (low or high) was found, and only if that candle is not already a QL (QH).
+                    Type 1 needs 4 candles since the start, type 2 needs 5.</span></div>
+                <div class="def-row"><span class="def-name">Double</span><span class="def-text">One candle can be both a QL and a QH. When both are found at the same close, the one opposite to the waiting extreme is handled first.
+                    At the very start, with nothing waiting, the pair is held until the next single one is found, and put in the order that alternates into it.</span></div>
+            </section>
+
+            <section class="def-group">
+                <h3><span class="def-num">5</span>States of a quick extreme</h3>
+                <div class="def-note">Each new QL or QH is compared with the one waiting.</div>
+                <div class="def-row"><span class="def-name">Waiting</span><span class="def-text">The newest quick extreme still in the structure. There is only one.</span></div>
+                <div class="def-row"><span class="def-name">Confirmed</span><span class="def-text">The new one is of the opposite kind: the old one is confirmed and the new one waits.</span></div>
+                <div class="def-row"><span class="def-name"><i class="def-dot" style="background:#787b86"></i>False (F)</span><span class="def-text">The new one is of the same kind: the stronger one (lower QL, higher QH) waits and the weaker one is false.
+                    If the waiting one turns false, a pivot on it turns false too.</span></div>
+                <div class="def-row"><span class="def-name">False equal (F=)</span><span class="def-text">The new one has exactly the waiting one's price: the new one is false.</span></div>
+                <div class="def-row"><span class="def-name">Labels</span><span class="def-text"><b>QL1</b>, <b>QL2</b>, <b>QH1</b>, <b>QH2</b> (kind and type), then <b>F</b> or <b>F=</b> when false, for example <b>QL2F</b>.</span></div>
+            </section>
+
+            <section class="def-group">
+                <h3><span class="def-num">6</span>Values of a quick extreme</h3>
+                <div class="def-row"><span class="def-name">[n]</span><span class="def-text">0 = the latest (it may still be waiting), 1 = the one before, and so on. False ones are skipped.</span></div>
+                <div class="def-row"><span class="def-name">Price</span><span class="def-text"><code>L[j]</code> for a QL, <code>H[j]</code> for a QH.</span></div>
+                <div class="def-row"><span class="def-name">Type (1/2)</span><span class="def-text">Which rule found it (section 4).</span></div>
+                <div class="def-row"><span class="def-name">Candles ago</span><span class="def-text"><code>newest candle &minus; j</code>.</span></div>
+                <div class="def-row"><span class="def-name">Swing %</span><span class="def-text">Swing (section 3) from the opposite extreme before it in the structure to it: the move down to a QL, the move up to a QH.</span></div>
+                <div class="def-row"><span class="def-name">Span</span><span class="def-text">Span (section 3) of that same move.</span></div>
+                <div class="def-row"><span class="def-name">Confirmed (1/0)</span><span class="def-text">1 when confirmed, 0 while waiting.</span></div>
+                <div class="def-row"><span class="def-name">Found (1/0)</span><span class="def-text">Per candle, [n] = candles back: 1 when a QL (QH) was found at the close of that candle, also one that was false right away.</span></div>
+            </section>
+
+            <section class="def-group">
+                <h3><span class="def-num">7</span>Pivot Low and Pivot High</h3>
+                <div class="def-row"><span class="def-name"><i class="def-dot" style="background:#FFD600"></i>Pivot Low (PL)</span><span class="def-text">A quick low that passed the pivot test (section 13): an important bottom. Its price is the quick low's price.</span></div>
+                <div class="def-row"><span class="def-name"><i class="def-dot" style="background:#FFD600"></i>Pivot High (PH)</span><span class="def-text">A quick high that passed the pivot test: an important top. Its price is the quick high's price.</span></div>
+                <div class="def-row"><span class="def-name">Order</span><span class="def-text">Pivots always alternate PL, PH, PL&hellip; The yellow zigzag joins them in that order.</span></div>
+                <div class="def-row"><span class="def-name">Move up / down</span><span class="def-text">Move up = from a PL to the next PH. Move down = from a PH to the next PL.</span></div>
+                <div class="def-row"><span class="def-name">[n]</span><span class="def-text">0 = the latest valid one, 1 = the one before, and so on.</span></div>
+                <div class="def-row"><span class="def-name">Swing %</span><span class="def-text">Swing (section 3) of the move that ends at it, from the pivot before it.</span></div>
+                <div class="def-row"><span class="def-name">Span</span><span class="def-text">Span (section 3) of that move.</span></div>
+                <div class="def-row"><span class="def-name">Candles ago</span><span class="def-text"><code>newest candle &minus; its candle</code>.</span></div>
+                <div class="def-row"><span class="def-name">Known</span><span class="def-text">The close at which it became a pivot; always after its own candle.</span></div>
+            </section>
+
+            <section class="def-group">
+                <h3><span class="def-num">8</span>Statistics</h3>
+                <div class="def-note">From the valid pivots, separately for moves up and moves down.
+                    <b>W</b> = <span class="set-W">200</span>, <b>M</b> = <span class="set-M">10</span>, <b>K</b> = <span class="set-K">2</span> (from settings.json).</div>
+                <div class="def-row"><span class="def-name">Sample</span><span class="def-text">The moves of that direction that started in the last W candles; if there are fewer than M, the M most recent ones.
+                    Fewer than M moves in all: the statistics are empty, and every value that needs them is missing.</span></div>
+                <div class="def-row"><span class="def-name">Trim</span><span class="def-text">From the sample's swings, and separately from its spans, remove the one smallest and the one largest.</span></div>
+                <div class="def-row"><span class="def-name">Avg swing %</span><span class="def-text">Mean of the trimmed swings.</span></div>
+                <div class="def-row"><span class="def-name">Swing deviation %</span><span class="def-text">Standard deviation of the trimmed swings: <code>&radic;( &Sigma;(swing &minus; Avg swing)&sup2; &divide; (n &minus; 1) )</code>, n = how many are left.</span></div>
+                <div class="def-row"><span class="def-name">Avg span</span><span class="def-text">Mean of the trimmed spans.</span></div>
+                <div class="def-row"><span class="def-name">Which side</span><span class="def-text">In conditions, the Pivot High statistics are those of the moves up, the Pivot Low statistics those of the moves down.</span></div>
+            </section>
+
+            <section class="def-group">
+                <h3><span class="def-num">9</span>Band b</h3>
+                <div class="def-row"><span class="def-name">N</span><span class="def-text"><code>Avg span (up) + Avg span (down)</code>, rounded up, at least 3.</span></div>
+                <div class="def-row"><span class="def-name">Band b %</span><span class="def-text">Take the Amplitude of the last N candles, remove the smallest and the largest, then <code>b = mean of the rest &divide; 2</code>.
+                    One value for lows and highs. It is 0 (off) until both statistics exist and N candles have passed since the start.</span></div>
+                <div class="def-row"><span class="def-name">As a fraction</span><span class="def-text">In the formulas below b is a fraction: 0.21% is 0.0021.</span></div>
+            </section>
+
+            <section class="def-group">
+                <h3><span class="def-num">10</span>Giant</h3>
+                <div class="def-row"><span class="def-name">Giant limit %</span><span class="def-text"><code>Avg swing + K &times; Swing deviation</code>, for the pivot's own direction (moves up for a PH, moves down for a PL).</span></div>
+                <div class="def-row"><span class="def-name">Giant (1/0)</span><span class="def-text">1 when the pivot's Swing is bigger than the Giant limit at the moment it is accepted. Without statistics: 0.</span></div>
+            </section>
+
+            <section class="def-group">
+                <h3><span class="def-num">11</span>Tolerance band</h3>
+                <div class="def-note">One band for pivot highs (PH band) and one for pivot lows (PL band). SHOW &rarr; Bands draws the ones in use at the candle under the mouse.</div>
+                <div class="def-row"><span class="def-name">Clean pivot</span><span class="def-text">A pivot that lands outside the band of its kind, or the first one of its kind since the start. It makes a new band, and the old band ends.</span></div>
+                <div class="def-row"><span class="def-name">Base</span><span class="def-text">The clean pivot's price.</span></div>
+                <div class="def-row"><span class="def-name">Band low / Band high</span><span class="def-text"><code>base &divide; (1 + b)</code> and <code>base &times; (1 + b)</code>, with b taken when the band is made.
+                    A band made while band b is off gets its width at the next pivot test after band b exists.</span></div>
+                <div class="def-row"><span class="def-name">In band</span><span class="def-text">A pivot that lands between the band low and the band high, above or below the base (letter <b>b</b>).
+                    The band stays where it is: a pivot in band never makes a new band, so the reference cannot slide down band under band.</span></div>
+                <div class="def-row"><span class="def-name">Pivots in band</span><span class="def-text">The clean pivot plus the valid pivots that landed inside. 2 or more mark a level where the price turned several times.</span></div>
+                <div class="def-row"><span class="def-name">Its pivot turns false</span><span class="def-text">The band is cancelled and the band before it is in use again. A pivot in band that turns false is no longer counted.</span></div>
+                <div class="def-row"><span class="def-name">Old rule</span><span class="def-text"><code>"band_rule": "v8"</code> in settings.json brings back the first rule, where every pivot is the reference for the next one.</span></div>
+            </section>
+
+            <section class="def-group">
+                <h3><span class="def-num">12</span>Reference</h3>
+                <div class="def-row"><span class="def-name">Real reference</span><span class="def-text">The base of the band of the same kind: the last clean PH for a new PH, the last clean PL for a new PL.</span></div>
+                <div class="def-row"><span class="def-name">Adjusted reference</span><span class="def-text">Made by a giant pivot, for the next pivot of the opposite kind.
+                    With <code>s = Avg swing + Swing deviation</code> of the move that comes next (as fractions):
+                    after a giant PH it is <code>PH &divide; (1 + s)</code>, but not below the PL the giant move started from;
+                    after a giant PL it is <code>PL &times; (1 + s)</code>, but not above the PH it started from.
+                    It is used up when a pivot of that kind is accepted, cancelled if the giant pivot turns false, and back again if the pivot that used it turns false
+                    while the giant pivot is still valid.</span></div>
+                <div class="def-row"><span class="def-name">Reference for the next one</span><span class="def-text">The adjusted reference while one is active, otherwise the real reference.</span></div>
+                <div class="def-row"><span class="def-name">Adjusted reference active (1/0)</span><span class="def-text">1 while an adjusted reference is waiting for its pivot.</span></div>
+            </section>
+
+            <section class="def-group">
+                <h3><span class="def-num">13</span>Pivot test</h3>
+                <div class="def-note">Done each time a quick extreme starts waiting.</div>
+                <div class="def-row"><span class="def-name">First of its kind</span><span class="def-text">No valid pivot of that kind since the start: it becomes a pivot without a test (start-up).</span></div>
+                <div class="def-row"><span class="def-name">Threshold for a PH</span><span class="def-text">The PH band low. While an adjusted reference is active: <code>adjusted reference &divide; (1 + b)</code>, with band b now.
+                    The QH passes when <code>price &ge; threshold</code>.</span></div>
+                <div class="def-row"><span class="def-name">Threshold for a PL</span><span class="def-text">The PL band high. While an adjusted reference is active: <code>adjusted reference &times; (1 + b)</code>, with band b now.
+                    The QL passes when <code>price &le; threshold</code>.</span></div>
+                <div class="def-row"><span class="def-name">Result</span><span class="def-text">Passed: in band, or beyond the band (a clean pivot, which makes a new band). Failed: it stays only a quick extreme.</span></div>
+            </section>
+
+            <section class="def-group">
+                <h3><span class="def-num">14</span>Pivot types</h3>
+                <div class="def-note">The label is PL or PH followed by these letters, for example <b>PLbF</b> = pivot low that landed in band and later turned false.</div>
+                <div class="def-row"><span class="def-name">Direct</span><span class="def-text">No letter: it passed the test itself.</span></div>
+                <div class="def-row"><span class="def-name">i &nbsp;Intermediate</span><span class="def-text">A new pivot would follow one of the same kind (PL after PL): first the highest confirmed QH between them becomes a PH
+                    (between two PH, the lowest confirmed QL becomes a PL). It can sit on the same candle as the new pivot; the zigzag then goes to it and straight up or down to the other one.</span></div>
+                <div class="def-row"><span class="def-name">b &nbsp;In band</span><span class="def-text">Landed inside the tolerance band of its kind (section 11), so it did not make a new band.</span></div>
+                <div class="def-row"><span class="def-name">a &nbsp;Adjusted</span><span class="def-text">Tested against an adjusted reference.</span></div>
+                <div class="def-row"><span class="def-name"><i class="def-dot" style="background:#FF4081"></i>G &nbsp;Giant</span><span class="def-text">Its Swing was above the Giant limit (pink).</span></div>
+                <div class="def-row"><span class="def-name"><i class="def-dot" style="background:#9e9e9e"></i>F &nbsp;False</span><span class="def-text">Later turned false, because its quick extreme turned false (grey). It is no longer used.</span></div>
+                <div class="def-row"><span class="def-name">=F &nbsp;Equal and false</span><span class="def-text">A quick extreme with exactly the waiting one's price that would have been a pivot: recorded, never used.</span></div>
+                <div class="def-row"><span class="def-name">Type (1/2)</span><span class="def-text">The type of the quick extreme under it.</span></div>
+                <div class="def-row"><span class="def-name">In conditions</span><span class="def-text">Intermediate, In band, Adjusted and Giant are 1/0 values: 1 when the pivot has that letter.</span></div>
+            </section>
+
+            <section class="def-group">
+                <h3><span class="def-num">15</span>Average of a value</h3>
+                <div class="def-row"><span class="def-name">Avg &hellip; (N)</span><span class="def-text">Mean of the latest N values of something:
+                    <code>Avg Close (20)</code> = mean of the last 20 closes, <code>Avg Amplitude % (20)</code> = the average candle amplitude of the last 20 candles.</span></div>
+            </section>
+
+            <section class="def-group">
+                <h3><span class="def-num">16</span>Start over</h3>
+                <div class="def-row"><span class="def-name">When</span><span class="def-text">Crypto: after missing candles. Stocks: at every market open; daily stock charts never start over.</span></div>
+                <div class="def-row"><span class="def-name">What</span><span class="def-text">The waiting extreme, the pivots, the statistics, the tolerance bands and the adjusted reference start from nothing. No value looks back across a start.</span></div>
+            </section>
+
+            <section class="def-group">
+                <h3><span class="def-num">17</span>Simulated trade</h3>
+                <div class="def-note">Set in Transaction management. Made on the right-most chart.</div>
+                <div class="def-row"><span class="def-name">Direction</span><span class="def-text"><b>LONG</b>: opened with a buy, closed with a sell; a win when the price rises.
+                    <b>SHORT</b>: opened with a sell, closed with a buy; a win when the price falls.</span></div>
+                <div class="def-row"><span class="def-name">Entry</span><span class="def-text">No trade is open and, on every chart from left to right, all its ticked entry conditions are true: the trade opens at the
+                    Close of that right-most chart candle (not on the first 3 candles after a start). <code>Entry = that Close</code>.</span></div>
+                <div class="def-row"><span class="def-name">TP % / SL %</span><span class="def-text">A fixed percent, or a percent value &times; multiplier read at the entry, for example <code>Avg Amplitude % (20) &times; 0.5</code>.
+                    A negative value counts as positive. If the value does not exist yet, the trade is not opened.</span></div>
+                <div class="def-row"><span class="def-name">TP price</span><span class="def-text">LONG <code>Entry &times; (1 + TP% &divide; 100)</code>, SHORT <code>Entry &times; (1 &minus; TP% &divide; 100)</code>.</span></div>
+                <div class="def-row"><span class="def-name">SL price</span><span class="def-text">LONG <code>Entry &times; (1 &minus; SL% &divide; 100)</code>, SHORT <code>Entry &times; (1 + SL% &divide; 100)</code>.</span></div>
+                <div class="def-row"><span class="def-name">Exit</span><span class="def-text">Checked on every stored candle the right-most chart is built from (1-minute candles for minute charts), after the entry:
+                    the trade closes at TP (a win) or at SL (a loss), whichever the High or Low reaches first. If one candle reaches both, it counts as SL.</span></div>
+                <div class="def-row"><span class="def-name">Units</span><span class="def-text"><code>Position value &divide; Entry</code>.</span></div>
+                <div class="def-row"><span class="def-name">P/L</span><span class="def-text">LONG <code>Units &times; (exit &minus; Entry)</code>, SHORT <code>Units &times; (Entry &minus; exit)</code>.</span></div>
+                <div class="def-row"><span class="def-name">Win % / Loss %</span><span class="def-text"><code>wins &divide; trades &times; 100</code> and <code>losses &divide; trades &times; 100</code>. A trade still open at the end is not counted.</span></div>
+                <div class="def-row"><span class="def-name">Total P/L</span><span class="def-text">Sum of the P/L of the finished trades.</span></div>
+            </section>
+
+            </div>
         </div>
         </div>
     </div></div>
@@ -594,10 +694,9 @@
     <div id="sim-stats-wrapper">
         <div id="sim-stats">
             <table>
-                <tr><th></th><th>Trades</th><th>Win rate</th><th>Total P/L</th></tr>
-                <tr id="row-tune"><td id="lbl-tune">Tuning part</td><td class="stat-value neutral" id="tune-trades">0</td><td class="stat-value neutral" id="tune-winrate">0%</td><td class="stat-value neutral" id="tune-profit">$0.00</td></tr>
-                <tr id="row-check"><td id="lbl-check">Check part</td><td class="stat-value neutral" id="check-trades">0</td><td class="stat-value neutral" id="check-winrate">0%</td><td class="stat-value neutral" id="check-profit">$0.00</td></tr>
-                <tr class="total"><td>Whole period</td><td class="stat-value neutral" id="sim-trades">0</td><td class="stat-value neutral" id="sim-winrate">0%</td><td class="stat-value neutral" id="sim-profit">$0.00</td></tr>
+                <tr><th>Trades</th><th>Wins (TP)</th><th>Losses (SL)</th><th>Win %</th><th>Loss %</th><th>Total P/L</th></tr>
+                <tr><td class="stat-value neutral" id="sim-trades">0</td><td class="stat-value up" id="sim-wins">0</td><td class="stat-value down" id="sim-losses">0</td>
+                    <td class="stat-value neutral" id="sim-winrate">0%</td><td class="stat-value neutral" id="sim-lossrate">0%</td><td class="stat-value neutral" id="sim-profit">$0.00</td></tr>
             </table>
         </div>
         <div class="sim-subtitle" id="sim-subtitle"></div>
@@ -647,11 +746,10 @@
         const simFunnel = document.getElementById('sim-funnel');
         const simNote = document.getElementById('sim-note');
         const investInput = document.getElementById('invest-amount');
-        const checkPctInput = document.getElementById('check-pct');
 
         const UNIT_SECONDS = { m: 60, h: 3600, d: 86400 };
         const MAX_CHARTS = 4;
-        const DEFAULT_LAYERS = { zigzag: true, pivots: true, falsePivots: false, quick: false, falseQuick: false, volume: true, asof: false };
+        const DEFAULT_LAYERS = { zigzag: true, pivots: true, falsePivots: false, quick: false, falseQuick: false, bands: true, volume: true, asof: false };
         const DEFAULT_CHART = { num: 5, unit: 'd' };
 
         let currentSymbol = "BINANCE:BTCUSDC";
@@ -720,7 +818,122 @@
         const ORIGIN_TEXT = { direct: 'direct', intermediate: 'intermediate', init: 'start-up', equal: 'equal' };
         function pivLabel(p, valid) {
             if (p.eqf) return p.k + '=F';
-            return p.k + (p.org === 'intermediate' ? 'i' : '') + (p.rel === 'band' ? 'b' : '') + (p.adj ? 'a' : '') + (p.giant ? 'G' : '') + (valid ? '' : 'F');
+            return p.k + (p.org === 'intermediate' ? 'i' : '') + ((p.inb !== undefined ? p.inb : p.rel === 'band') ? 'b' : '') + (p.adj ? 'a' : '') + (p.giant ? 'G' : '') + (valid ? '' : 'F');
+        }
+
+        // ------------------------------------------------------------------
+        // The yellow zigzag, drawn straight onto the chart's canvas.
+        // A line series cannot hold two points on the same candle, but one candle can be both a pivot low
+        // and a pivot high; then the line needs a vertical stroke from one to the other on that candle.
+        // ------------------------------------------------------------------
+        class ZigzagPrimitive {
+            constructor() {
+                this.lines = [];             // one list of points {i, t, p} per session, left to right
+                this.chart = null;
+                this.series = null;
+                this.requestUpdate = null;
+                const renderer = { draw: target => this.draw(target) };
+                this.views = [{ zOrder: () => 'normal', renderer: () => renderer }];
+            }
+            attached(param) { this.chart = param.chart; this.series = param.series; this.requestUpdate = param.requestUpdate; }
+            detached() { this.chart = null; this.series = null; this.requestUpdate = null; }
+            paneViews() { return this.views; }
+            setLines(lines) {
+                this.lines = lines;
+                if (this.requestUpdate) this.requestUpdate();
+            }
+            draw(target) {
+                if (!this.chart || !this.series || !this.lines.length) return;
+                const ts = this.chart.timeScale(), series = this.series;
+                const range = ts.getVisibleLogicalRange();
+                if (!range) return;
+                const from = range.from - 1, to = range.to + 1;
+                target.useMediaCoordinateSpace(({ context: ctx }) => {
+                    ctx.save();
+                    ctx.strokeStyle = '#FFFF00';
+                    ctx.lineWidth = 3;
+                    ctx.lineJoin = 'round';
+                    ctx.lineCap = 'round';
+                    for (const pts of this.lines) {
+                        const n = pts.length;
+                        if (n < 2 || pts[n - 1].i < from || pts[0].i > to) continue;
+                        // only the part on screen, plus one point on each side so the line runs to the edges
+                        let k0 = 0;
+                        while (k0 < n - 2 && pts[k0 + 1].i < from) k0++;
+                        let k1 = k0 + 1;
+                        while (k1 < n - 1 && pts[k1].i <= to) k1++;
+                        ctx.beginPath();
+                        let open = false;
+                        for (let k = k0; k <= k1; k++) {
+                            const x = ts.timeToCoordinate(pts[k].t), y = series.priceToCoordinate(pts[k].p);
+                            if (x === null || y === null) { open = false; continue; }
+                            if (open) ctx.lineTo(x, y); else { ctx.moveTo(x, y); open = true; }
+                        }
+                        ctx.stroke();
+                    }
+                    ctx.restore();
+                });
+            }
+        }
+
+        // ------------------------------------------------------------------
+        // The tolerance bands in use at one moment, drawn under the candles: a filled strip between the
+        // band's edges, a dashed line at its base (the clean pivot), from the base pivot's candle onwards.
+        // ------------------------------------------------------------------
+        class BandsPrimitive {
+            constructor() {
+                this.items = [];             // {t1, t2, lo, hi, base, name, low}
+                this.chart = null;
+                this.series = null;
+                this.requestUpdate = null;
+                const renderer = { draw: target => this.draw(target) };
+                this.views = [{ zOrder: () => 'bottom', renderer: () => renderer }];
+            }
+            attached(param) { this.chart = param.chart; this.series = param.series; this.requestUpdate = param.requestUpdate; }
+            detached() { this.chart = null; this.series = null; this.requestUpdate = null; }
+            paneViews() { return this.views; }
+            setItems(items) {
+                const key = JSON.stringify(items);
+                if (key === this.key) return;           // the mouse moved inside the same band: nothing to redraw
+                this.key = key;
+                this.items = items;
+                if (this.requestUpdate) this.requestUpdate();
+            }
+            draw(target) {
+                if (!this.chart || !this.series || !this.items.length) return;
+                const ts = this.chart.timeScale(), series = this.series;
+                const half = Math.max(1, (ts.options().barSpacing || 6) / 2);
+                target.useMediaCoordinateSpace(({ context: ctx }) => {
+                    ctx.save();
+                    ctx.font = 'bold 11px Arial';
+                    for (const it of this.items) {
+                        const xa = ts.timeToCoordinate(it.t1), xb = ts.timeToCoordinate(it.t2);
+                        const yHi = series.priceToCoordinate(it.hi), yLo = series.priceToCoordinate(it.lo), yBase = series.priceToCoordinate(it.base);
+                        if (xa === null || xb === null || yHi === null || yLo === null || yBase === null) continue;
+                        const x1 = xa - half, x2 = xb + half;
+                        const color = it.low ? '#2196F3' : '#FF9800';
+                        ctx.fillStyle = it.low ? 'rgba(33, 150, 243, 0.16)' : 'rgba(255, 152, 0, 0.16)';
+                        ctx.fillRect(x1, yHi, x2 - x1, Math.max(1, yLo - yHi));
+                        ctx.strokeStyle = color;
+                        ctx.lineWidth = 1;
+                        ctx.setLineDash([]);
+                        ctx.beginPath();
+                        ctx.moveTo(x1, yHi); ctx.lineTo(x2, yHi);
+                        ctx.moveTo(x1, yLo); ctx.lineTo(x2, yLo);
+                        ctx.stroke();
+                        ctx.setLineDash([5, 4]);
+                        ctx.beginPath();
+                        ctx.moveTo(x1, yBase); ctx.lineTo(x2, yBase);
+                        ctx.stroke();
+                        // its name at the right end, away from the pivot marker at its start
+                        ctx.fillStyle = color;
+                        ctx.textAlign = 'right';
+                        ctx.textBaseline = it.low ? 'top' : 'bottom';
+                        ctx.fillText(it.name, x2 - 3, it.low ? yLo + 3 : yHi - 3);
+                    }
+                    ctx.restore();
+                });
+            }
         }
 
         // ------------------------------------------------------------------
@@ -735,7 +948,8 @@
                 this.chart = null;
                 this.candlestickSeries = null;
                 this.volumeSeries = null;
-                this.zigzagSeries = null;
+                this.zigzag = null;
+                this.bandsPrim = null;
                 this.markersPlugin = null;
 
                 this.data = [];                 // candles on screen: {time, open, high, low, close, volume}
@@ -830,9 +1044,11 @@
                         wickUpColor: '#26a69a', wickDownColor: '#ef5350',
                     });
 
-                    this.zigzagSeries = this.chart.addSeries(LightweightCharts.LineSeries, {
-                        color: '#FFFF00', lineWidth: 3, crosshairMarkerVisible: false, lastValueVisible: false, priceLineVisible: false
-                    });
+                    // the zigzag is drawn over the candles; attached before the markers so the labels stay on top of it
+                    this.zigzag = new ZigzagPrimitive();
+                    this.candlestickSeries.attachPrimitive(this.zigzag);
+                    this.bandsPrim = new BandsPrimitive();          // drawn under the candles
+                    this.candlestickSeries.attachPrimitive(this.bandsPrim);
 
                     if (typeof LightweightCharts.createSeriesMarkers === 'function') {
                         this.markersPlugin = LightweightCharts.createSeriesMarkers(this.candlestickSeries, []);
@@ -900,7 +1116,7 @@
             }
 
             // ---- camera ----
-            applyOverlays(zigzagPoints, markers) {
+            applyOverlays(zigzagLines, markers) {
                 const ts = this.chart.timeScale();
                 const pScale = this.chart.priceScale('right');
                 const savedX = ts.getVisibleLogicalRange();
@@ -908,7 +1124,7 @@
                 const versionAtStart = this.cameraVersion;
 
                 this.isClamping = true;
-                if (this.zigzagSeries) this.zigzagSeries.setData(zigzagPoints);
+                if (this.zigzag) this.zigzag.setLines(zigzagLines);
                 this.setMarkersSafe(markers);
 
                 const restore = () => {
@@ -1090,43 +1306,38 @@
                 return d[found].time;
             }
 
-            buildAlignedZigzag(pivots) {
-                // pivots: valid pivots, any order. The line is drawn per session and never across a gap.
-                const data = this.data;
-                const out = new Array(data.length);
-                for (let i = 0; i < data.length; i++) out[i] = { time: data[i].time };
+            buildZigzag(pivots) {
+                // pivots: valid pivots, any order. One line per session, so it never crosses a gap.
+                // A candle that is both a pivot low and a pivot high keeps both points: the line first reaches
+                // the one opposite to the pivot before it, then goes straight up or down to the other one.
                 const groups = new Map();
                 for (const p of pivots) {
-                    const idx = this.timeToIdx.get(p.t);
-                    if (idx === undefined) continue;
+                    const i = this.timeToIdx.get(p.t);
+                    if (i === undefined) continue;
                     if (!groups.has(p.sess)) groups.set(p.sess, []);
-                    groups.get(p.sess).push({ idx: idx, price: p.p, o: p.o });
+                    groups.get(p.sess).push({ i: i, t: p.t, p: p.p, k: p.k, o: p.o });
                 }
+                const lines = [];
                 groups.forEach(pts => {
-                    pts.sort((a, b) => a.o - b.o);
-                    const clean = [];
-                    for (const p of pts) {
-                        if (clean.length && clean[clean.length - 1].idx === p.idx) clean[clean.length - 1] = p;
-                        else clean.push(p);
+                    pts.sort((a, b) => a.i - b.i || a.o - b.o);
+                    for (let j = 0; j + 1 < pts.length; j++) {
+                        if (pts[j].i !== pts[j + 1].i) continue;
+                        const prev = j > 0 ? pts[j - 1] : null, next = j + 2 < pts.length ? pts[j + 2] : null;
+                        // after a pivot low the high comes first, after a pivot high the low comes first;
+                        // with no pivot before it, the one that leads into the next pivot comes last
+                        const swap = prev ? pts[j].k === prev.k : (next !== null && pts[j + 1].k === next.k);
+                        if (swap) { const tmp = pts[j]; pts[j] = pts[j + 1]; pts[j + 1] = tmp; }
+                        j++;
                     }
-                    if (clean.length === 1) out[clean[0].idx] = { time: data[clean[0].idx].time, value: clean[0].price };
-                    for (let k = 0; k < clean.length - 1; k++) {
-                        const a = clean[k], b = clean[k + 1];
-                        const span = b.idx - a.idx;
-                        if (span <= 0) continue;
-                        for (let i = a.idx; i <= b.idx; i++) {
-                            const v = a.price + (b.price - a.price) * ((i - a.idx) / span);
-                            out[i] = { time: data[i].time, value: v };
-                        }
-                    }
+                    if (pts.length > 1) lines.push(pts);
                 });
-                return out;
+                return lines;
             }
 
             rebuildOverlays() {
                 if (!this.chart || !this.visible) { if (this.data.length) this.dirty = true; return; }
                 if (!this.info || !this.data.length) {
-                    if (this.zigzagSeries) this.zigzagSeries.setData([]);
+                    if (this.zigzag) this.zigzag.setLines([]);
                     this.setMarkersSafe([]);
                     return;
                 }
@@ -1163,54 +1374,46 @@
 
                 const sim = simInfo;
                 if (isSimulating && sim) {
-                    if (this === views[views.length - 1]) {
-                        // the chart the trades are made on: every trade, at its own candle
-                        for (const t of sim.trades) {
-                            if (t.entry_ts > T) continue;
-                            if (this.timeToIdx.has(t.entry_ts)) markers.push({ time: t.entry_ts, position: 'belowBar', color: '#2962FF', shape: 'arrowUp', text: 'BUY' });
-                            if (t.exit_ts <= T && this.timeToIdx.has(t.exit_ts)) {
-                                markers.push({
-                                    time: t.exit_ts, position: 'aboveBar', color: t.pnl >= 0 ? '#26a69a' : '#ef5350', shape: 'arrowDown',
-                                    text: `SELL ${t.reason} (${t.pnl >= 0 ? '+' : ''}$${t.pnl.toFixed(2)})`
-                                });
-                            }
-                        }
-                        if (sim.open && sim.open.entry_ts <= T && this.timeToIdx.has(sim.open.entry_ts)) {
-                            markers.push({ time: sim.open.entry_ts, position: 'belowBar', color: '#2962FF', shape: 'arrowUp', text: 'BUY (open)' });
-                        }
-                        if (sim.split_ts !== null && this.timeToIdx.has(sim.split_ts)) {
-                            markers.push({ time: sim.split_ts, position: 'aboveBar', color: '#B388FF', shape: 'square', text: 'CHECK PART STARTS' });
-                        }
-                    } else {
-                        // a bigger chart: the same trades, gathered on the candle they happened in
-                        const Tend = T === Infinity ? Infinity : T + this.step;
-                        const buys = new Map(), sells = new Map();
-                        const addBuy = ts => { const c = this.candleTimeAt(ts); if (c !== null) buys.set(c, (buys.get(c) || 0) + 1); };
-                        for (const t of sim.trades) {
-                            if (t.entry_ts >= Tend) continue;
-                            addBuy(t.entry_ts);
-                            if (t.exit_ts < Tend) {
-                                const c = this.candleTimeAt(t.exit_ts);
-                                if (c !== null) { const s = sells.get(c) || { n: 0, pnl: 0 }; s.n++; s.pnl += t.pnl; sells.set(c, s); }
-                            }
-                        }
-                        if (sim.open && sim.open.entry_ts < Tend) addBuy(sim.open.entry_ts);
-                        buys.forEach((n, time) => markers.push({ time: time, position: 'belowBar', color: '#2962FF', shape: 'arrowUp', text: n > 1 ? 'BUY x' + n : 'BUY' }));
-                        sells.forEach((s, time) => markers.push({
-                            time: time, position: 'aboveBar', color: s.pnl >= 0 ? '#26a69a' : '#ef5350', shape: 'arrowDown',
-                            text: (s.n > 1 ? 'SELL x' + s.n : 'SELL') + ` (${s.pnl >= 0 ? '+' : ''}$${s.pnl.toFixed(2)})`
-                        }));
-                        if (sim.split_ts !== null) {
-                            const c = this.candleTimeAt(sim.split_ts);
-                            if (c !== null) markers.push({ time: c, position: 'aboveBar', color: '#B388FF', shape: 'square', text: 'CHECK PART STARTS' });
+                    // trades are opened at the close of a right-most chart candle and closed inside a later candle
+                    // (TP and SL are checked on the stored candles): each is drawn on the candle of this chart it
+                    // happened in; several in one candle are gathered (LONG x3)
+                    const Tend = T === Infinity ? Infinity : T + this.step;
+                    const long = (sim.trade ? sim.trade.side : 'long') === 'long';
+                    const opens = new Map(), closes = new Map();
+                    const addOpen = (ts, open) => {
+                        const c = this.candleTimeAt(ts);
+                        if (c === null) return;
+                        const x = opens.get(c) || { n: 0, open: false };
+                        x.n++; x.open = x.open || open; opens.set(c, x);
+                    };
+                    for (const t of sim.trades) {
+                        if (t.entry_ts >= Tend) continue;
+                        addOpen(t.entry_ts, false);
+                        if (t.exit_ts < Tend) {
+                            const c = this.candleTimeAt(t.exit_ts);
+                            if (c === null) continue;
+                            const x = closes.get(c) || { n: 0, pnl: 0, tp: 0, sl: 0 };
+                            x.n++; x.pnl += t.pnl; x[t.reason === 'TP' ? 'tp' : 'sl']++; closes.set(c, x);
                         }
                     }
+                    if (sim.open && sim.open.entry_ts < Tend) addOpen(sim.open.entry_ts, true);
+                    const word = long ? 'LONG' : 'SHORT';
+                    opens.forEach((x, time) => markers.push({
+                        time: time, position: long ? 'belowBar' : 'aboveBar', shape: long ? 'arrowUp' : 'arrowDown',
+                        color: long ? '#2962FF' : '#AB47BC', text: (x.n > 1 ? word + ' x' + x.n : word) + (x.open ? ' (open)' : '')
+                    }));
+                    const money = v => `${v >= 0 ? '+' : '-'}$${Math.abs(v).toFixed(2)}`;
+                    closes.forEach((x, time) => markers.push({
+                        time: time, position: long ? 'aboveBar' : 'belowBar', shape: long ? 'arrowDown' : 'arrowUp',
+                        color: x.pnl >= 0 ? '#26a69a' : '#ef5350',
+                        text: (x.n === 1 ? (x.tp ? 'TP' : 'SL') : [x.tp ? 'TP x' + x.tp : '', x.sl ? 'SL x' + x.sl : ''].filter(Boolean).join(' ')) + ` (${money(x.pnl)})`
+                    }));
                 }
 
                 // Markers must be sorted by time, otherwise the chart plugin crashes
                 markers.sort((a, b) => a.time - b.time);
 
-                const zz = layers.zigzag ? this.buildAlignedZigzag(validPivots) : [];
+                const zz = layers.zigzag ? this.buildZigzag(validPivots) : [];
                 this.applyOverlays(zz, markers);
             }
 
@@ -1245,6 +1448,7 @@
                         if (!p.eqf && p.inv !== null && p.inv <= T) d += `, invalidated ${this.fmtTime(p.inv)}`;
                         if (p.sw !== null) d += `, swing ${fmtPct(p.sw)} span ${p.sp}`;
                         if (p.rel) d += `, ${p.rel === 'break' ? 'beyond' : (p.rel === 'band' ? 'in band of' : 'equal to')} ref ${fmtPrice(p.re)}${p.adj ? ' (adjusted, real ' + fmtPrice(p.rr) + ')' : ''}`;
+                        if (p.inb && p.rel !== 'band') d += ', inside the band';
                         if (p.bav) d += `, b ${fmtPct(p.b)}`;
                         if (p.giant) d += `, GIANT (limit ${fmtPct(p.U)})` + (p.ctx !== null ? ` -> next ref ${fmtPrice(p.ctx)}` : '');
                         html += `<div>${d}</span></div>`;
@@ -1257,9 +1461,49 @@
                         html += `<div>${d}</span></div>`;
                     }
                 }
+                // the tolerance bands in use at that moment (as known at the pinned candle in "As known" mode)
+                const hT = Math.min(time, this.asOfTime());
+                const inUse = this.layers.bands ? this.bandsAt(hT) : [];
+                for (const { bd } of inUse) {
+                    const n = 1 + bd.mem.filter(m => m[0] <= hT && (m[1] === null || m[1] > hT)).length;
+                    const wide = bd.bav && !(bd.w !== null && bd.w > hT);
+                    html += `<div><span class="lg-band ${bd.k === 'PH' ? 'ph' : 'pl'}">${bd.k} band</span> ` +
+                        (wide ? `${fmtPrice(bd.lo)} &ndash; ${fmtPrice(bd.hi)}` : fmtPrice(bd.base)) +
+                        ` <span class="lg-k">base ${fmtPrice(bd.base)}${wide ? ', b ' + fmtPct(bd.b) : ', no width yet (band b off)'}, ` +
+                        `${n} pivot${n === 1 ? '' : 's'} in it, made ${this.fmtTime(bd.made)}</span></div>`;
+                }
+                this.drawBands(inUse, hT);
                 if (this.layers.asof && pinnedTime === null) html += `<div class="lg-pin">Click a candle to pin the moment to look back at.</div>`;
                 legend.innerHTML = html;
                 legend.style.display = 'block';
+            }
+
+            // the bands whose time of use contains moment h (at most one per kind), PH first
+            bandsAt(h) {
+                const out = [];
+                for (const bd of (this.info && this.info.bands) || []) {
+                    const span = bd.spans.find(sp => sp[0] <= h && (sp[1] === null || sp[1] > h));
+                    if (span) out.push({ bd: bd, span: span });
+                }
+                return out.sort((a, b) => (a.bd.k === 'PH' ? 0 : 1) - (b.bd.k === 'PH' ? 0 : 1));
+            }
+
+            drawBands(inUse, h) {
+                if (!this.bandsPrim) return;
+                if (!this.layers.bands || !this.data.length) { this.bandsPrim.setItems([]); return; }
+                const first = this.data[0].time;
+                const last = (this.layers.asof && this.pinnedTime !== null) ? this.pinnedTime
+                    : (this.formingShown ? this.formingShown.time : this.data[this.data.length - 1].time);
+                const items = [];
+                for (const { bd, span } of inUse) {
+                    const wide = bd.bav && !(bd.w !== null && bd.w > h);
+                    const t1 = Math.max(bd.t, first);
+                    const t2 = span[1] === null ? last : Math.min(span[1], last);
+                    if (t2 < t1) continue;
+                    items.push({ t1: t1, t2: t2, lo: wide ? bd.lo : bd.base, hi: wide ? bd.hi : bd.base, base: bd.base,
+                                 name: bd.k + ' band', low: bd.k === 'PL' });
+                }
+                this.bandsPrim.setItems(items);
             }
 
             // its tab: place from the left, candle size, role, ticked conditions
@@ -1270,7 +1514,7 @@
                 pos.style.display = n > 1 ? '' : 'none';
                 this.tab.querySelector('.ch-tf').textContent = this.tf;
                 let role = '';
-                if (n > 1) role = i === 0 ? 'checked first' : (i === n - 1 ? 'checked last, buys here' : 'checked next');
+                if (n > 1) role = i === 0 ? 'checked first' : (i === n - 1 ? 'checked last, trades here' : 'checked next');
                 this.tab.querySelector('.ch-role').textContent = role;
                 const names = [...this.conds].sort();
                 const c = this.tab.querySelector('.ch-conds');
@@ -1283,7 +1527,8 @@
             clear() {
                 if (this.candlestickSeries) this.candlestickSeries.setData([]);
                 if (this.volumeSeries) this.volumeSeries.setData([]);
-                if (this.zigzagSeries) this.zigzagSeries.setData([]);
+                if (this.zigzag) this.zigzag.setLines([]);
+                if (this.bandsPrim) this.bandsPrim.setItems([]);
                 this.setMarkersSafe([]);
                 this.dirty = false;
                 this.data = [];
@@ -1511,54 +1756,52 @@
         // ------------------------------------------------------------------
         // Simulation controls
         // ------------------------------------------------------------------
-        function setStatCell(prefix, s) {
-            document.getElementById(prefix + '-trades').innerText = s.n;
-            document.getElementById(prefix + '-winrate').innerText = s.win_rate + '%';
-            const el = document.getElementById(prefix + '-profit');
-            el.innerText = fmtMoney(s.pnl);
-            el.className = 'stat-value ' + (s.n === 0 ? 'neutral' : (s.pnl >= 0 ? 'up' : 'down'));
+        function setStatCell(s) {
+            const set = (id, text, cls) => { const el = document.getElementById(id); el.innerText = text; if (cls) el.className = 'stat-value ' + cls; };
+            set('sim-trades', s.n.toLocaleString());
+            set('sim-wins', s.wins.toLocaleString());
+            set('sim-losses', s.losses.toLocaleString());
+            set('sim-winrate', s.win_rate + '%', s.n && s.win_rate >= 60 ? 'goal' : 'neutral');
+            set('sim-lossrate', s.loss_rate + '%');
+            set('sim-profit', fmtMoney(s.pnl), s.n === 0 ? 'neutral' : (s.pnl >= 0 ? 'up' : 'down'));
+            document.getElementById('sim-winrate').title = s.win_rate >= 60 ? 'At least 60% of the trades were wins' : '';
         }
 
         function renderSim() {
             if (!isSimulating) { simStatsWrapper.style.display = 'none'; return; }
             simStatsWrapper.style.display = 'flex';
+            const sim = simInfo;
+            const tr = sim && sim.trade ? sim.trade : tradeGood;
+            const side = tr.side.toUpperCase();
+            const closing = `Each trade closes at TP (${legText(tr.tp, tr.side, 'tp')}) or SL (${legText(tr.sl, tr.side, 'sl')}), whichever is reached first.`;
             const withConds = views.filter(v => v.conds.size > 0);
             if (withConds.length === 0) {
-                simSubtitle.innerText = 'No condition ticked: open a chart\'s tab, open "Conditions" and tick at least one saved condition to enable BUYs.';
+                simSubtitle.innerText = 'No entry condition ticked: open a chart\'s tab, open "Entry conditions" and tick at least one saved condition to open trades.';
             } else if (views.length === 1) {
-                simSubtitle.innerText = 'BUY when ALL of these are true: ' + [...views[0].conds].sort().join(' + ') +
-                    '. SELL on structural Quick High, or at TP (2R) / SL (below latest Local Low).';
+                simSubtitle.innerText = side + ' when ALL of these are true: ' + [...views[0].conds].sort().join(' + ') + '. ' + closing;
             } else {
-                simSubtitle.innerText = 'BUY when every chart agrees, from left to right: ' +
+                simSubtitle.innerText = side + ' when every chart agrees, from left to right: ' +
                     views.map(v => v.tf + ': ' + (v.conds.size ? [...v.conds].sort().join(' + ') : 'nothing ticked')).join('  →  ') +
-                    '. The buy is made on the ' + views[views.length - 1].tf + ' chart. SELL on its structural Quick High, or at TP (2R) / SL (below latest Local Low).';
+                    '. Trades are opened on the ' + views[views.length - 1].tf + ' chart. ' + closing;
             }
-            const sim = simInfo;
-            const zero = { n: 0, wins: 0, win_rate: 0, pnl: 0 };
-            const st = sim ? sim.stats : { all: zero, tune: zero, check: zero };
-            const hasSplit = !!(sim && sim.split_ts !== null);
-            document.getElementById('row-tune').style.display = hasSplit ? '' : 'none';
-            document.getElementById('row-check').style.display = hasSplit ? '' : 'none';
-            if (hasSplit) {
-                document.getElementById('lbl-tune').innerText = `Tuning part (first ${100 - sim.check_pct}%)`;
-                document.getElementById('lbl-check').innerText = `Check part (last ${sim.check_pct}%)`;
-            }
-            setStatCell('tune', st.tune); setStatCell('check', st.check); setStatCell('sim', st.all);
+            const st = sim ? sim.stats : { n: 0, wins: 0, losses: 0, win_rate: 0, loss_rate: 0, pnl: 0, both: 0 };
+            setStatCell(st);
 
             let funnel = '';
             if (sim && sim.funnel && sim.funnel.checks > 0) {
-                const f = sim.funnel, buys = sim.trades.length + (sim.open ? 1 : 0);
-                funnel = `How far the buy check got: ${f.checks.toLocaleString()} candles checked`;
+                const f = sim.funnel, made = sim.trades.length + (sim.open ? 1 : 0);
+                funnel = `How far the entry check got: ${f.checks.toLocaleString()} candles checked`;
                 f.charts.forEach(c => { funnel += `  →  ${c.tf} agreed ${c.passed.toLocaleString()} times`; });
-                funnel += `  →  ${buys.toLocaleString()} buy${buys === 1 ? '' : 's'}`;
+                funnel += `  →  ${made.toLocaleString()} trade${made === 1 ? '' : 's'}`;
             }
             simFunnel.innerText = funnel;
 
             let note = '';
-            if (hasSplit) note = 'Adjust conditions looking only at the Tuning line. Believe a result only if the Check line holds up too. ';
-            if (sim && sim.open) note += `One position is still open (bought at ${fmtPrice(sim.open.entry)}, now ${fmtMoney(sim.open.open_pnl)}); it is not counted. `;
+            if (sim && sim.open) note += `One trade is still open (opened at ${fmtPrice(sim.open.entry)}, now ${fmtMoney(sim.open.open_pnl)}); it is not counted. `;
+            if (st.both > 0) note += `${st.both} of ${st.n} trades reached TP and SL inside the same ${sim.exit_candles} candle; which came first cannot be known, so they count as losses. `;
+            if (sim && sim.skipped > 0) note += `${sim.skipped} entr${sim.skipped === 1 ? 'y was' : 'ies were'} skipped because the TP or SL value did not exist yet. `;
             if (sim && sim.tfs.length > views.length) note += `Candle sizes in use: ${sim.tfs.join(', ')}. `;
-            if (st.all.n > 0 && st.all.n < 20) note += 'Fewer than 20 trades: too few to conclude anything.';
+            if (st.n > 0 && st.n < 20) note += 'Fewer than 20 trades: too few to conclude anything.';
             simNote.innerText = note;
         }
 
@@ -1605,8 +1848,6 @@
         let paramTimer = null;
         function refreshSoon() { clearTimeout(paramTimer); paramTimer = setTimeout(refreshNow, 350); }
         function refreshNow() { pauseAutoRefresh = false; clearTimeout(retryTimer); fetchView(); }
-        investInput.addEventListener('input', () => { if (isSimulating) refreshSoon(); });
-        checkPctInput.addEventListener('input', () => { if (isSimulating) refreshSoon(); });
 
         // ------------------------------------------------------------------
         // Data sources and keys: kept by the Python program, in settings.json
@@ -1625,6 +1866,10 @@
             stockDelayMin = s.stock_delay_min || 0;
             document.getElementById('src-summary').innerText = 'Now in use: crypto from Binance, stocks from Alpaca' +
                 (s.has_alpaca_keys ? '.' : ' (paste the keys above first).');
+            // the statistics settings shown in Definitions
+            ['W', 'M', 'K'].forEach(k => {
+                if (s[k] !== undefined) document.querySelectorAll('.set-' + k).forEach(el => { el.textContent = s[k]; });
+            });
         }
         async function postSettings(body) {
             try {
@@ -1661,8 +1906,8 @@
         // ------------------------------------------------------------------
         // Conditions builder
         // ------------------------------------------------------------------
-        // The values come from the Python program (strategy.py), so the page, the checks
-        // and the explanations (menu, What everything means) always agree. A value = WHAT + PROPERTY.
+        // The values come from the Python program (strategy.py), so the page and the server checks
+        // always agree. A value = WHAT + PROPERTY.
         const VALUES = /*__VALUES__*/{};
         const OBJECTS = VALUES.objects || [];
         const PROPS = {};
@@ -1738,7 +1983,14 @@
         }
         function setMsg(el, text, ok) { el.innerText = text; el.className = 'msg ' + (ok ? 'ok' : 'err'); }
 
-        function setOperandType(o, t) {
+        // only: an optional filter of the properties that may be chosen (e.g. only percent values for TP / SL)
+        function allowedProp(only, prop) { return !only || only(prop); }
+        function firstAvgKey(only) {
+            if (!only) return 'close';
+            const k = Object.keys(VAR).find(k => VAR[k].index !== 'stat' && allowedProp(only, VAR[k].prop));
+            return k || 'close';
+        }
+        function setOperandType(o, t, only) {
             // keeps the candle size, [n] and multiplier when only the value changes
             const keep = { tf: o.tf || '', n: Number.isInteger(o.n) ? o.n : 0, mult: typeof o.mult === 'number' ? o.mult : 1.0 };
             const wasAvg = o.type === 'avg' ? { avgType: o.avgType, period: o.period } : null;
@@ -1748,8 +2000,8 @@
             o.tf = keep.tf; o.mult = keep.mult; o.n = keep.n;
             if (t === 'avg') {
                 o.n = 0;
-                o.avgType = wasAvg ? wasAvg.avgType : 'close';
-                o.period = wasAvg ? wasAvg.period : 4;
+                o.avgType = wasAvg ? wasAvg.avgType : (only ? firstAvgKey(only) : 'close');
+                o.period = wasAvg ? wasAvg.period : (only ? 20 : 4);
             } else if (!isIndexed(t)) o.n = 0;
         }
 
@@ -1773,16 +2025,19 @@
             parent.appendChild(opt);
         }
         // first box: what the value is about
-        function makeWhatSelect(what, allowNum, allowAvg, onChange) {
+        function makeWhatSelect(what, allowNum, allowAvg, onChange, only, onlyIndexed) {
             const sel = document.createElement('select');
             if (allowNum) addOption(sel, 'num', 'Number', 'A fixed number that you type.', what);
-            OBJECTS.forEach(o => addOption(sel, o.id, o.label, o.help, what));
+            OBJECTS.forEach(o => {
+                const ok = (PROPS_OF[o.id] || []).some(p => allowedProp(only, p) && !(onlyIndexed && VAR[KEY_OF[o.id][p]].index === 'stat'));
+                if (ok) addOption(sel, o.id, o.label, o.help, what);
+            });
             if (allowAvg) addOption(sel, 'avg', 'Avg', 'Average of the latest N values of something.', what);
             sel.addEventListener('change', () => onChange(sel.value));
             return sel;
         }
         // second box: which property of it
-        function makePropSelect(obj, key, onlyIndexed, onChange) {
+        function makePropSelect(obj, key, onlyIndexed, onChange, only) {
             const sel = document.createElement('select');
             sel.className = 'prop-select';
             const groups = obj === 'candle' ? [['', null]] : [
@@ -1793,6 +2048,7 @@
                 const props = (PROPS_OF[obj] || []).filter(p => {
                     const k = KEY_OF[obj][p], ix = VAR[k].index;
                     if (onlyIndexed && ix === 'stat') return false;
+                    if (!allowedProp(only, p)) return false;
                     if (obj === 'candle') return true;
                     if (g[0] === 'stat') return ix === 'stat';
                     if (g[0] === 'found') return ix === 'candle';
@@ -1808,11 +2064,15 @@
             sel.addEventListener('change', () => { setTitle(); onChange(sel.value); });
             return sel;
         }
-        // keep the same property when switching what it is about (e.g. Quick Low swing -> Local Low swing)
-        function keyFor(obj, oldKey, onlyIndexed) {
+        // keep the same property when switching what it is about (e.g. Quick Low swing -> Pivot Low swing)
+        function keyFor(obj, oldKey, onlyIndexed, only) {
             const prop = VAR[oldKey] ? VAR[oldKey].prop : null;
             const k = prop && KEY_OF[obj] ? KEY_OF[obj][prop] : null;
-            if (k && !(onlyIndexed && VAR[k].index === 'stat')) return k;
+            if (k && !(onlyIndexed && VAR[k].index === 'stat') && allowedProp(only, prop)) return k;
+            if (only) {
+                const p = (PROPS_OF[obj] || []).find(p => allowedProp(only, p) && !(onlyIndexed && VAR[KEY_OF[obj][p]].index === 'stat'));
+                if (p) return KEY_OF[obj][p];
+            }
             return KEY_OF[obj][obj === 'candle' ? 'close' : 'price'];
         }
         function makeInput(value, isInt, onChange) {
@@ -1842,34 +2102,34 @@
         }
         function bracket(text) { const s = document.createElement('span'); s.className = 'bracket'; s.textContent = text; return s; }
 
-        function operandEditor(o, allowNum, rerender) {
+        function operandEditor(o, allowNum, rerender, only) {
             const wrap = document.createElement('div');
             wrap.className = 'operand';
             if (o.type !== 'num') wrap.appendChild(makeTfInput(o));
             const what = o.type === 'num' ? 'num' : (o.type === 'avg' ? 'avg' : (VAR[o.type] ? VAR[o.type].obj : 'candle'));
             wrap.appendChild(makeWhatSelect(what, allowNum, true, w => {
-                if (w === 'num' || w === 'avg') setOperandType(o, w);
-                else setOperandType(o, keyFor(w, o.type === 'avg' ? o.avgType : o.type, false));
+                if (w === 'num' || w === 'avg') setOperandType(o, w, only);
+                else setOperandType(o, keyFor(w, o.type === 'avg' ? o.avgType : o.type, false, only), only);
                 rerender();
-            }));
+            }, only));
 
             if (o.type === 'num') {
                 wrap.appendChild(makeInput(o.value, false, v => { o.value = v; }));
                 return wrap;
             }
             if (o.type === 'avg') {
-                if (!VAR[o.avgType] || VAR[o.avgType].index === 'stat') o.avgType = 'close';
+                if (!VAR[o.avgType] || VAR[o.avgType].index === 'stat' || !allowedProp(only, VAR[o.avgType].prop)) o.avgType = firstAvgKey(only);
                 const avgObj = VAR[o.avgType].obj;
-                const objSel = makeWhatSelect(avgObj, false, false, w => { o.avgType = keyFor(w, o.avgType, true); rerender(); });
+                const objSel = makeWhatSelect(avgObj, false, false, w => { o.avgType = keyFor(w, o.avgType, true, only); rerender(); }, only, true);
                 objSel.title = 'Average of what';
                 wrap.appendChild(objSel);
-                wrap.appendChild(makePropSelect(avgObj, o.avgType, true, k => { o.avgType = k; rerender(); }));
+                wrap.appendChild(makePropSelect(avgObj, o.avgType, true, k => { o.avgType = k; rerender(); }, only));
                 const p = makeInput(o.period, true, v => { o.period = v; });
                 p.title = 'How many of the latest values to average';
                 wrap.appendChild(bracket('(')); wrap.appendChild(p); wrap.appendChild(bracket(')'));
                 o.n = 0;
             } else {
-                wrap.appendChild(makePropSelect(what, o.type, false, k => { setOperandType(o, k); rerender(); }));
+                wrap.appendChild(makePropSelect(what, o.type, false, k => { setOperandType(o, k, only); rerender(); }, only));
                 if (isIndexed(o.type)) {
                     const idx = makeInput(o.n, true, v => { o.n = v; });
                     idx.title = INDEX_HINT[VAR[o.type].index];
@@ -2074,37 +2334,151 @@
         renderRules(rulesBox, builderRules);
 
         // ------------------------------------------------------------------
-        // Explanations of every condition value (same list as the builder)
+        // Transaction management: LONG or SHORT, the position value, TP and SL.
+        // TP and SL are each a fixed percent, or a percent value of the library x multiplier read at the entry.
         // ------------------------------------------------------------------
-        (function fillGlossary() {
-            const add = (dl, term, text, note) => {
-                const dt = document.createElement('dt'); dt.textContent = term;
-                const dd = document.createElement('dd'); dd.textContent = text;
-                if (note) { const s = document.createElement('div'); s.className = 'gl-for'; s.textContent = note; dd.appendChild(s); }
-                dl.appendChild(dt); dl.appendChild(dd);
+        const PCT_PROPS = new Set(VALUES.percent || []);
+        const onlyPct = p => PCT_PROPS.has(p);
+        const DEFAULT_TRADE = VALUES.default_trade || { side: 'long', tp: { mode: 'pct', pct: 0.3 }, sl: { mode: 'pct', pct: 0.2 } };
+        const DEFAULT_LEG_VALUE = { type: 'avg', avgType: 'amplitude', period: 20, n: 0, mult: 0.5, tf: '' };
+        const tradePanel = document.getElementById('trade-panel');
+        const tradeSummary = document.getElementById('trade-summary');
+        const tradePreview = document.getElementById('trade-preview');
+        const tradeMsg = document.getElementById('trade-msg');
+        const copy = x => JSON.parse(JSON.stringify(x));
+
+        function normalizeTrade(t) {
+            t = (t && typeof t === 'object') ? t : {};
+            const leg = (x, d) => {
+                x = (x && typeof x === 'object') ? x : {};
+                return {
+                    mode: x.mode === 'value' ? 'value' : 'pct',
+                    pct: typeof x.pct === 'number' && x.pct > 0 && x.pct < 100 ? x.pct : d.pct,
+                    value: copy(x.value && typeof x.value === 'object' && VAR[x.value.type === 'avg' ? x.value.avgType : x.value.type]
+                        ? x.value : DEFAULT_LEG_VALUE)
+                };
             };
-            const whatBox = document.getElementById('gl-what');
-            OBJECTS.forEach(o => add(whatBox, o.label, o.help));
-            // each property once, grouped by which "what" has it; same explanation = one line
-            const propBox = document.getElementById('gl-props');
-            const groups = [];
-            (VALUES.properties || []).forEach(p => {
-                const objs = OBJECTS.filter(o => KEY_OF[o.id] && KEY_OF[o.id][p.id]).map(o => o.label);
-                const forText = objs.join(', ');
-                let g = groups[groups.length - 1];
-                if (!g || g.forText !== forText) { g = { forText: forText, rows: [] }; groups.push(g); }
-                const last = g.rows[g.rows.length - 1];
-                if (last && last.help === p.help) last.labels.push(p.label);
-                else g.rows.push({ labels: [p.label], help: p.help });
-            });
-            groups.forEach(g => {
-                const box = document.createElement('div'); box.className = 'gl-group';
-                const h = document.createElement('h4'); h.textContent = 'For ' + g.forText.replace(/, ([^,]*)$/, ' and $1');
-                const dl = document.createElement('dl');
-                g.rows.forEach(r => add(dl, r.labels.join(', '), r.help));
-                box.appendChild(h); box.appendChild(dl); propBox.appendChild(box);
-            });
-        })();
+            return { side: t.side === 'short' ? 'short' : 'long', tp: leg(t.tp, DEFAULT_TRADE.tp), sl: leg(t.sl, DEFAULT_TRADE.sl) };
+        }
+        let tradeSetup = normalizeTrade(DEFAULT_TRADE);       // what the window shows (may be half typed)
+        let tradeGood = copy(tradeSetup);                     // the last complete setup: the one simulated and saved
+
+        function pctText(x) { return String(+x.toFixed(4)) + '%'; }
+        // TP or SL in words: "+0.3%", or "Avg Amplitude %(20) × 0.5" with its direction
+        function legText(leg, side, which) {
+            const up = (side === 'long') === (which === 'tp');
+            if (leg.mode === 'pct') return (up ? '+' : '−') + pctText(leg.pct);
+            return (up ? '+' : '−') + operandText(leg.value);
+        }
+        function legError(leg, name) {
+            if (leg.mode === 'pct') {
+                if (typeof leg.pct !== 'number' || isNaN(leg.pct) || leg.pct <= 0 || leg.pct >= 100) return name + ': type a percent above 0 and below 100.';
+                return null;
+            }
+            const o = leg.value;
+            if (!Number.isInteger(o.n) || o.n < 0) return name + ': [n] must be a whole number, 0 or higher.';
+            if (o.type === 'avg' && (!Number.isInteger(o.period) || o.period < 1)) return name + ': the Avg period must be a whole number, 1 or higher.';
+            if (typeof o.mult !== 'number' || isNaN(o.mult) || o.mult <= 0) return name + ': the multiplier must be a number above 0.';
+            if (o.tf && !TF_PATTERN.test(o.tf)) return name + ': candle size "' + o.tf + '" is not valid. Write a number and m, h or d (5m, 1h, 1d), or leave it empty.';
+            return null;
+        }
+        function tradeError() {
+            const v = parseFloat(investInput.value);
+            if (!(v > 0)) return 'The position value must be above 0.';
+            return legError(tradeSetup.tp, 'TP') || legError(tradeSetup.sl, 'SL');
+        }
+
+        function updateTradeText() {
+            const err = tradeError();
+            const t = tradeGood, inv = parseFloat(investInput.value) > 0 ? parseFloat(investInput.value) : 100;
+            tradeSummary.innerHTML = `<span class="${t.side}">${t.side.toUpperCase()}</span> &middot; TP ${escapeHtml(legText(t.tp, t.side, 'tp'))}` +
+                ` &middot; SL ${escapeHtml(legText(t.sl, t.side, 'sl'))} &middot; $${+inv.toFixed(2)}`;
+            tradeSummary.className = 'trade-summary' + (err ? ' err' : '');
+            tradeSummary.title = err ? err + ' The last complete setup is still used.' : 'Open Transaction management to change it';
+            setMsg(tradeMsg, err ? err + ' Until it is fixed, the last complete setup is used.' : '', !err);
+
+            // the example under the settings
+            const s = tradeSetup, long = s.side === 'long', E = 100;
+            const lines = [];
+            const legLine = (leg, which) => {
+                const win = which === 'tp', up = long === win;
+                const name = win ? 'TP' : 'SL', cls = win ? 'win' : 'loss';
+                if (leg.mode === 'pct') {
+                    const price = E * (1 + (up ? 1 : -1) * leg.pct / 100);
+                    return `<b>${name}</b> at <span class="${cls}">${price.toFixed(2)}</span> (${up ? '+' : '−'}${pctText(leg.pct)}) &rarr; ${win ? 'a win' : 'a loss'}`;
+                }
+                return `<b>${name}</b> at <span class="${cls}">entry &times; (1 ${up ? '+' : '−'} V &divide; 100)</span>, V = <b>${escapeHtml(operandText(leg.value))}</b>` +
+                       ` read when the trade is opened &rarr; ${win ? 'a win' : 'a loss'}`;
+            };
+            lines.push(`A ${long ? 'LONG' : 'SHORT'} opened at <b>${E.toFixed(2)}</b> is closed at the first of:`);
+            lines.push('&bull; ' + legLine(s.tp, 'tp'));
+            lines.push('&bull; ' + legLine(s.sl, 'sl'));
+            if (s.tp.mode === 'value' || s.sl.mode === 'value') {
+                lines.push('V is read on the right-most chart (or on the candle size typed in its blue box). A negative V counts as positive. ' +
+                           'If V does not exist yet (too few candles or no statistics), the trade is not opened.');
+            }
+            lines.push('TP and SL are checked on every stored candle the right-most chart is built from (1-minute candles for minute charts). ' +
+                       'If one candle reaches both, which came first cannot be known, so it counts as SL.');
+            tradePreview.innerHTML = lines.join('<br>');
+        }
+
+        function renderLeg(row, leg, which) {
+            row.innerHTML = '';
+            const lab = document.createElement('span');
+            lab.className = 'trade-label';
+            lab.textContent = which === 'tp' ? 'TAKE PROFIT (TP)' : 'STOP LOSS (SL)';
+            row.appendChild(lab);
+            const mode = document.createElement('select');
+            mode.className = 'leg-mode';
+            addOption(mode, 'pct', 'Fixed percent', 'A percent that you type, for example 0.3', leg.mode);
+            addOption(mode, 'value', 'Percent value × multiplier', 'A percent value of the library (amplitude, swing, band b...) read when the trade is opened, times a multiplier', leg.mode);
+            mode.addEventListener('change', () => { leg.mode = mode.value; renderTradePanel(); });
+            row.appendChild(mode);
+            const body = document.createElement('span');
+            body.className = 'leg-body';
+            if (leg.mode === 'pct') {
+                const inp = document.createElement('input');
+                inp.type = 'number'; inp.step = '0.01'; inp.min = '0'; inp.className = 'leg-pct'; inp.value = leg.pct;
+                inp.addEventListener('input', () => { leg.pct = parseFloat(inp.value); });
+                body.appendChild(inp);
+                body.appendChild(document.createTextNode('%'));
+            } else {
+                body.appendChild(operandEditor(leg.value, false, renderTradePanel, onlyPct));
+            }
+            row.appendChild(body);
+        }
+
+        function renderTradePanel() {
+            document.querySelectorAll('#side-seg button').forEach(b => b.classList.toggle('on', b.dataset.side === tradeSetup.side));
+            document.getElementById('side-help').textContent = tradeSetup.side === 'long'
+                ? 'Opened with a buy, closed with a sell: a win when the price rises to TP, a loss when it falls to SL.'
+                : 'Opened with a sell, closed with a buy: a win when the price falls to TP, a loss when it rises to SL.';
+            renderLeg(document.getElementById('tp-row'), tradeSetup.tp, 'tp');
+            renderLeg(document.getElementById('sl-row'), tradeSetup.sl, 'sl');
+            updateTradeText();
+        }
+
+        // every change in the window (typed or chosen) ends here, after the box itself was updated
+        function onTradeChanged() {
+            if (!tradeError()) tradeGood = copy(tradeSetup);
+            updateTradeText();
+            if (isSimulating) refreshSoon();
+        }
+        tradePanel.addEventListener('input', onTradeChanged);
+        tradePanel.addEventListener('change', onTradeChanged);
+        document.querySelectorAll('#side-seg button').forEach(b => b.addEventListener('click', () => {
+            tradeSetup.side = b.dataset.side;
+            renderTradePanel();
+            onTradeChanged();
+        }));
+        document.getElementById('trade-toggle').addEventListener('click', () => { renderTradePanel(); openModal(tradePanel); });
+        function setTrade(t) {
+            tradeSetup = normalizeTrade(t);
+            tradeGood = copy(tradeSetup);
+            renderTradePanel();
+        }
+        renderTradePanel();
+
 
         // ------------------------------------------------------------------
         // Symbol search
@@ -2166,7 +2540,7 @@
         const projectMsg = document.getElementById('project-msg');
         const projectDirty = document.getElementById('project-dirty');
         const projectList = document.getElementById('project-list');
-        const glossaryPanel = document.getElementById('glossary-panel');
+        const definitionsPanel = document.getElementById('definitions-panel');
 
         let projectName = '';            // name of the project that is open ('' = not saved yet)
         let projectSaved = '';           // what it looked like when it was last saved or opened
@@ -2185,7 +2559,8 @@
             return {
                 symbol: currentSymbol, label: currentLabel,
                 period_type: periodType.value, period_val: getActivePeriodVal(),
-                invest: parseFloat(investInput.value) || 100, check: parseInt(checkPctInput.value, 10) || 0,
+                invest: parseFloat(investInput.value) > 0 ? parseFloat(investInput.value) : 100,
+                trade: copy(tradeGood),
                 charts: views.map(v => ({ num: v.num, unit: v.unit, conds: [...v.conds].sort() })),
                 show: Object.assign({}, showLayers),
                 selected: Math.max(0, views.indexOf(selected))
@@ -2273,7 +2648,7 @@
             setPeriodValue(p.period_type, p.period_val);
             updatePeriodInputs();
             investInput.value = p.invest;
-            checkPctInput.value = p.check;
+            setTrade(p.trade);
 
             Object.assign(showLayers, DEFAULT_LAYERS, p.show || {});
             syncShowBoxes();
@@ -2297,7 +2672,7 @@
 
         function blankProject() {
             return {
-                name: '', symbol: 'BINANCE:BTCUSDC', label: 'BTCUSDC', period_type: 'all', period_val: '', invest: 100, check: 30,
+                name: '', symbol: 'BINANCE:BTCUSDC', label: 'BTCUSDC', period_type: 'all', period_val: '', invest: 100, trade: copy(DEFAULT_TRADE),
                 charts: [{ num: DEFAULT_CHART.num, unit: DEFAULT_CHART.unit, conds: [] }], show: {}, selected: 0
             };
         }
@@ -2355,7 +2730,7 @@
             applyProject(blankProject());
         });
         document.getElementById('sources-toggle').addEventListener('click', () => { closeDrawer(); openModal(sourcesPanel); });
-        document.getElementById('glossary-toggle').addEventListener('click', () => { closeDrawer(); openModal(glossaryPanel); });
+        document.getElementById('definitions-toggle').addEventListener('click', () => { closeDrawer(); openModal(definitionsPanel); });
         document.addEventListener('keydown', e => {
             if (e.key !== 'Escape') return;
             const open = document.querySelectorAll('.modal-overlay.open');
@@ -2403,7 +2778,7 @@
             return {
                 symbol: currentSymbol, period_type: periodType.value, period_val: getActivePeriodVal(),
                 charts: views.map(v => ({ num: v.num, unit: v.unit, conds: isSimulating ? [...v.conds].sort() : [] })),
-                sim: isSimulating, invest: isSimulating ? investInput.value : '', check: isSimulating ? checkPctInput.value : ''
+                sim: isSimulating, invest: isSimulating ? investInput.value : '', trade: isSimulating ? tradeGood : null
             };
         }
         function downloadKey() { return JSON.stringify([currentSymbol, periodType.value, getActivePeriodVal(), views.map(v => v.tf)]); }

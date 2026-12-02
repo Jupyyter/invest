@@ -3,9 +3,12 @@ Checks for engine.py. Run with:   python test_engine.py
 
 Part 1 reproduces the reference cases written in the V8 documents
 (section 16 of the algorithm document / section 15 of the pseudocode).
-Part 2 runs the engine on thousands of random candles with every internal
-consistency rule switched on, and proves that the state at any past moment
-can be rebuilt from the registries.
+Part 2 drives the pivot rules by hand, including the tolerance bands of the
+client's note of 02.12.2026 (band_rule "clean", the default) next to the
+original V8 rule (band_rule "v8").
+Part 3 runs the engine on thousands of random candles with every internal
+consistency rule switched on, for both band rules, and proves that the state
+at any past moment can be rebuilt from the registries.
 """
 import random
 import sys
@@ -129,18 +132,25 @@ check("double: both become pivots, span between them is zero",
       [(p.label, p.idx, p.span) for p in e.P])
 
 # first identification of the series is a double -> deferred until a simple one arrives
-e = Engine(check=True)
-feed(e, [100, 100, 99, 99], [105, 105, 106, 106])
-check("first double is deferred", len(e.extremes) == 2 and all(q.status == DEFERRED for q in e.extremes)
-      and e.Q is None and not e.P)
-feed(e, [100, 98], [104, 103], start=4)
-x = e.extremes
-check("deferred double resolved by the next simple identification (5.4): simple is QH -> QH, QL, then it",
-      len(x) == 3 and (x[2].kind, x[2].idx, x[2].itype) == (QH, 3, 2)
-      and [q.kind for q in e.processed] == [QH, QL, QH]
-      and all(q.avail_idx == 5 for q in x) and x[0].det_idx == 3 and x[1].det_idx == 3
-      and [p.label for p in e.P] == ["PH", "PL", "PH"] and e.P[2].relation == "equal",
-      [(q.kind, q.idx, q.order, q.status, q.det_idx, q.avail_idx) for q in x])
+for rule in ("v8", "clean"):
+    e = Engine(check=True, band_rule=rule)
+    feed(e, [100, 100, 99, 99], [105, 105, 106, 106])
+    check("first double is deferred (%s)" % rule, len(e.extremes) == 2 and all(q.status == DEFERRED for q in e.extremes)
+          and e.Q is None and not e.P)
+    feed(e, [100, 98], [104, 103], start=4)
+    x = e.extremes
+    check("deferred double resolved by the next simple identification (5.4): simple is QH -> QH, QL, then it (%s)" % rule,
+          len(x) == 3 and (x[2].kind, x[2].idx, x[2].itype) == (QH, 3, 2)
+          and [q.kind for q in e.processed] == [QH, QL, QH]
+          and all(q.avail_idx == 5 for q in x) and x[0].det_idx == 3 and x[1].det_idx == 3
+          and [p.kind for p in e.P] == [PH, PL, PH],
+          [(q.kind, q.idx, q.order, q.status, q.det_idx, q.avail_idx) for q in x])
+    if rule == "v8":
+        check("v8: a PH exactly at the previous PH is 'equal'", e.P[2].relation == "equal" and e.P[2].label == "PH")
+    else:
+        check("clean: a PH exactly at the band base lands inside the band (PHb), the band stays",
+              e.P[2].in_band and e.P[2].label == "PHb" and e.band_now[PH].src is e.P[0] and e.band_now[PH].count() == 2,
+              e.P[2].label)
 
 # band thresholds (16.5)
 check("band: PH threshold 99.9001, 99.95 accepted, 99.89 rejected",
@@ -256,6 +266,57 @@ check("invalidating the final pivot keeps the intermediate; replacement is teste
       qh_c.pivot.valid is False and mid.valid and e.P[-2] is mid and e.P[-1] is qh_d.pivot
       and qh_d.pivot.ref_real == ph_a.price and qh_d.pivot.pred is mid)
 
+# tolerance bands: a pivot in band does not move the band (client's note of 02.12.2026)
+def band_story(rule):
+    h = uptrend(13)
+    h.e.band_rule = rule
+    e = h.e
+    out = {"h": h}
+    ph0 = e._last_pivot(PH)
+    out["B0"] = e.band_now[PH]
+    out["ph0"] = ph0
+    h.put(QL, ph0.price - 0.6)
+    out["in1"] = h.put(QH, ph0.price * (1 - 0.0005))       # inside the band around ph0
+    h.put(QL, ph0.price - 0.6)
+    out["in2"] = h.put(QH, ph0.price * (1 - 0.0014))       # below ph0's band, but inside a band around in1
+    return out
+
+v8 = band_story("v8")
+cl = band_story("clean")
+B0 = cl["B0"]
+check("clean: a clean pivot makes a band base / (1 + b) .. base x (1 + b)",
+      B0.src is cl["ph0"] and close(B0.low, B0.base / (1 + B0.b), 1e-9) and close(B0.high, B0.base * (1 + B0.b), 1e-9)
+      and close(B0.b, 0.001, 1e-9))
+p1 = cl["in1"].pivot
+check("clean: a PH inside the band is 'in band', joins it and does not make a new band",
+      p1 is not None and p1.in_band and "b" in p1.label and p1.band_in is B0 and cl["h"].e.band_now[PH] is B0
+      and B0.count() == 2 and p1.band_made is None, p1.label if p1 else None)
+check("clean: the next PH is tested against the same band, not against the PH in band (no band under band)",
+      cl["in2"].pivot is None and cl["in2"].status == PENDING)
+check("v8: the same PH is accepted, because the PH in band became the new reference",
+      v8["in2"].pivot is not None and v8["in2"].pivot.ref_real == v8["in1"].pivot.price, v8["in2"].pivot)
+h = cl["h"]
+e = h.e
+up = h.put(QH, cl["ph0"].price * 1.002)                  # replaces in2 in waiting; above the band -> clean
+pu = up.pivot
+B1 = e.band_now[PH]
+check("clean: a PH above the band makes a new band; the old one is replaced",
+      pu is not None and not pu.in_band and pu.band_made is B1 and B1 is not B0 and B0.state == "replaced"
+      and B0.spans[-1][1] == pu.acc_idx and B1.spans == [[pu.acc_idx, None]], (pu.label if pu else None, B0.state))
+up2 = h.put(QH, cl["ph0"].price * 1.0025)                # replaces up in waiting: its pivot turns false
+check("clean: when the pivot that made a band turns false, the band is cancelled and the one before comes back,"
+      " then the replacement is tested against it",
+      pu.valid is False and B1.state == "cancelled" and len(B0.spans) == 1 and B0.state == "replaced"
+      and up2.pivot is not None and up2.pivot.band_prev is B0 and e.band_now[PH] is up2.pivot.band_made,
+      (B1.state, B0.spans, B0.state))
+B2 = e.band_now[PH]
+h.put(QL, up2.price - 0.6)
+m1 = h.put(QH, B2.base * (1 - 0.0004))                   # in band
+m2 = h.put(QH, B2.base * (1 - 0.0002))                   # stronger, still in band: m1's pivot turns false
+check("clean: a pivot in band that turns false is no longer counted; its replacement is",
+      m1.pivot is not None and m1.pivot.valid is False and m2.pivot is not None and m2.pivot.in_band
+      and B2.members == [m2.pivot] and B2.count() == 2 and len(B2.members_all) == 2)
+
 # sessions (gap -> start over)
 e = Engine(check=True)
 feed(e, [101, 100, 98, 101, 103], [105, 106, 107, 108, 109])
@@ -308,12 +369,17 @@ def run(candles, breaks=(), **kw):
 total = {"candles": 0, "extremes": 0, "pivots": 0, "false_piv": 0, "giant": 0, "ctx": 0, "restored": 0,
          "band": 0, "double": 0, "type2": 0, "equal": 0, "eqpiv": 0, "inter": 0}
 problem = None
+bands_seen = {"clean": 0, "v8": 0, "members": 0, "cancelled": 0}
 try:
-    for seed in range(60):
+    for seed in range(80):
+        rule = "clean" if seed < 60 else "v8"
         tick = [0.01, 0.05, 0.25, 0.5][seed % 4]            # coarse ticks create many equal prices
         cs = random_candles(seed, 2500, tick, jump=0.01 if seed % 3 == 0 else 0.0)
         breaks = set(random.Random(seed).sample(range(50, 2450), 3)) if seed % 5 == 0 else ()
-        e = run(cs, breaks, W=[200, 80, 40][seed % 3], M=[10, 6, 4][seed % 3])
+        e = run(cs, breaks, W=[200, 80, 40][seed % 3], M=[10, 6, 4][seed % 3], band_rule=rule)
+        bands_seen[rule] += len(e.bands)
+        bands_seen["members"] += sum(len(bd.members_all) for bd in e.bands)
+        bands_seen["cancelled"] += sum(1 for bd in e.bands if bd.state == "cancelled")
         total["candles"] += len(cs)
         total["extremes"] += len(e.extremes)
         total["pivots"] += len(e.pivots)
@@ -321,7 +387,7 @@ try:
         total["giant"] += sum(1 for p in e.pivots if p.giant)
         total["ctx"] += len(e.contexts)
         total["restored"] += sum(1 for ev in e.events if ev[2] == "ctx_restored")
-        total["band"] += sum(1 for p in e.pivots if p.relation == "band" and not p.equal_false)
+        total["band"] += sum(1 for p in e.pivots if p.in_band and not p.equal_false)
         total["double"] += sum(1 for ev in e.events if ev[2] == "double_deferred")
         seen = {}
         for q in e.extremes:
@@ -336,20 +402,22 @@ try:
         # reconstruction: state rebuilt from the registries == a fresh run stopped at that candle
         rnd = random.Random(seed + 1000)
         for k in sorted(rnd.sample(range(10, len(cs)), 12)):
-            part = run(cs[:k + 1], breaks, W=e.W, M=e.M)
+            part = run(cs[:k + 1], breaks, W=e.W, M=e.M, band_rule=rule)
             st_full, piv_full = e.state_at(k)
             st_part = dict((q.id, q.status) for q in part.extremes)
             piv_part = [p.id for p in part.P]
             if st_full != st_part or piv_full != piv_part:
                 raise AssertionError("history mismatch, seed %d candle %d" % (seed, k))
         # determinism
-        again = run(cs, breaks, W=e.W, M=e.M)
+        again = run(cs, breaks, W=e.W, M=e.M, band_rule=rule)
         if again.events != e.events:
             raise AssertionError("two runs differ, seed %d" % seed)
 except Exception as ex:   # noqa
     problem = ex
-check("60 random markets, 150,000 candles: no rule broken, history reconstructs, runs are identical",
-      problem is None, problem)
+check("80 random markets (60 clean band rule, 20 v8), 200,000 candles: no rule broken, history reconstructs, "
+      "runs are identical", problem is None, problem)
+print("       bands: %(clean)d made with the clean rule (%(members)d pivots landed in one, %(cancelled)d cancelled), "
+      "%(v8)d with v8" % bands_seen)
 print("       covered: %(extremes)d extremes (%(type2)d type 2, %(equal)d false-equal, %(double)d doubles), "
       "%(pivots)d pivots (%(inter)d intermediate, %(band)d in band, %(giant)d giant, %(false_piv)d false, "
       "%(eqpiv)d equal-false), %(ctx)d adjusted references (%(restored)d restored)" % total)

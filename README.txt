@@ -12,9 +12,10 @@ START
 
 WHAT EACH FILE IS
   strategy_simulator.py  the web server; start this one
-  engine.py              V8 quick extremes and pivots (the rules from the documents)
+  engine.py              V8 quick extremes, pivots and tolerance bands (the rules from the documents)
   market_data.py         Binance (crypto) / Alpaca (stocks) downloads and the candle database
-  strategy.py            candle sizes, condition values, the charts checked left to right, simulator
+  strategy.py            candle sizes, condition values, the charts checked left to right,
+                         the trade simulator (LONG / SHORT, TP / SL)
   ui.html                the page
   test_engine.py         optional: "python test_engine.py" re-checks the engine against the
                          reference cases in the documents
@@ -27,7 +28,7 @@ FOLDERS (made next to the program)
 
 THE PAGE
   Menu (three lines, top left)  saved projects, "+ New project", and at the bottom
-                                "Data sources" and "What everything means"
+                                "Data sources" and "Definitions"
   PROJECT (next to the menu)    type a name and press "Save project"; when the project is
                                 already saved the button says "Update project"
   ALL CHARTS                    the part that is the same for every chart
@@ -35,12 +36,18 @@ THE PAGE
   Charts                        each chart is a tab; only the open tab's chart is on screen.
                                 "+ Add chart" (at the end of the tabs) adds one, up to 4. Tabs
                                 always stand from the biggest candle size (left) to the smallest (right).
-  Buying                        every time a candle of the right-most chart closes, the charts
-                                are checked from left to right; each chart must pass all the
-                                conditions ticked on it. The buy is made on the right-most chart.
-  Conditions                    between two rules there is a block, AND (default) or OR.
-                                AND is done before OR: A AND B OR C means (A AND B) OR C.
-                                Conditions saved earlier have AND everywhere, as before.
+  Entry conditions              WHEN a trade is opened. Every time a candle of the right-most chart
+                                closes, the charts are checked from left to right; each chart must pass
+                                all the entry conditions ticked on it. The trade is made on the
+                                right-most chart. Between two rules there is a block, AND (default)
+                                or OR. AND is done before OR: A AND B OR C means (A AND B) OR C.
+  Transaction management        HOW a trade is made (in ALL CHARTS): LONG or SHORT, the position value,
+                                and TP and SL, each a fixed percent (0.3) or a percent value of the
+                                library times a multiplier (Avg Amplitude % (20) x 0.5). A trade closes
+                                only at TP (a win) or SL (a loss); the results show wins, losses and
+                                their percentages. Saved with the project.
+  SHOW > Bands                  the tolerance bands (PH band orange, PL band blue) in use at the candle
+                                under the mouse, with the number of pivots in each in the candle box
   Yes / No under the chart      the program asks before it downloads candles
 
 DATA
@@ -63,7 +70,11 @@ SETTINGS (settings.json, created on first run; restart after editing)
   warmup_candles       candles processed before the visible period so statistics already exist
   W, M, K              statistics window (200), minimum segments per direction (10),
                        giant multiplier (2)
+  band_rule            "clean" = a tolerance band moves only when a pivot lands outside it (default)
+                       "v8" = the first rule: every pivot is the reference for the next one
   alpaca_key_id, alpaca_secret   the Alpaca keys typed on the page are stored here
 
-EXPLANATIONS
-  Menu > "What everything means" explains every label, colour, number and condition value.
+DEFINITIONS
+  Menu > "Definitions" defines every value built from the candles (quick lows/highs, pivot lows/highs
+  and their types, amplitude, variation, swing, span, statistics, band b, tolerance bands,
+  references, the simulated trade), simplest first, each one from the ones above it.

@@ -4,7 +4,8 @@ Strategy layer: candle sizes, condition variables and the simulator.
 One StrategyRun receives base candles (1m, 1h or 1d) one at a time and
   * builds every candle size that is needed from them,
   * keeps one V8 engine per candle size,
-  * at each close of the decision candle checks exits, then the buy conditions.
+  * checks the open position's TP and SL on every stored candle of the deciding chart,
+  * at each close of the deciding chart checks the entry conditions and opens a LONG or SHORT.
 A larger candle is only visible to the conditions after it has closed.
 """
 import hashlib
@@ -21,17 +22,17 @@ from market_data import BASE_STEP, DataError, Feeder, in_us_regular_hours, us_se
 # checks, the two boxes of the condition builder and the explanations on the page.
 #   index "candle": [n] = n candles back (0 = the candle that just closed)
 #   index "quick":  [n] = n-th most recent quick low / high (false ones skipped)
-#   index "pivot":  [n] = n-th most recent valid local low / high
+#   index "pivot":  [n] = n-th most recent valid pivot low / high
 #   index "stat":   no [n]; statistics, empty until the engine has enough moves
 # --------------------------------------------------------------------------
 CANDLE, QUICK, PIVOT, STAT = "candle", "quick", "pivot", "stat"
 
 OBJECTS = [
     ("candle", "Candle", "One candle of the chosen candle size."),
-    ("ql", "Quick Low", "A small turning point down (see The ideas behind the chart)."),
+    ("ql", "Quick Low", "A small turning point down (see Definitions in the menu)."),
     ("qh", "Quick High", "A small turning point up."),
-    ("pl", "Local Low", "An important turning point down (pivot low, PL)."),
-    ("ph", "Local High", "An important turning point up (pivot high, PH)."),
+    ("pl", "Pivot Low", "An important turning point down (PL), chosen from the quick lows."),
+    ("ph", "Pivot High", "An important turning point up (PH), chosen from the quick highs."),
 ]
 
 # property id, label in the second box, explanation (written once for every object that has it)
@@ -46,7 +47,7 @@ PROPERTIES = [
     ("variation", "Variation %", CANDLE_HELP),
     ("price", "Price", "Its price: the low of its candle for a low, the high of its candle for a high."),
     ("type", "Type (1/2)", "1 = identified one candle after it (a sharper turn), 2 = two candles after it. "
-                           "For a local low/high: the type of the quick one it was built on."),
+                           "For a pivot low/high: the type of the quick one it was built on."),
     ("ago", "Candles ago", "How many candles ago its candle was."),
     ("swing", "Swing %", "Swing of the move that ended at it, starting from the opposite one before it "
                          "(for a low the move down, for a high the move up)."),
@@ -55,18 +56,24 @@ PROPERTIES = [
     ("found", "Found (1/0)", "1 if a new one was identified at the close of that candle, else 0. "
                              "Here [n] counts candles back, not quick lows/highs."),
     ("giant", "Giant (1/0)", "1 if its swing was bigger than the giant limit."),
-    ("inBand", "In band (1/0)", "1 if it did not reach the reference but came within the band, so it was accepted anyway."),
+    ("inBand", "In band (1/0)", "1 if it landed inside the tolerance band of its kind, so it did not make a new band."),
     ("adjusted", "Adjusted (1/0)", "1 if it was compared with an adjusted reference (because the move before it was giant)."),
     ("intermediate", "Intermediate (1/0)", "1 if it was inserted between two of the opposite kind "
-                                           "(the lowest quick low between two local highs, or the highest quick high between two local lows)."),
+                                           "(the lowest quick low between two pivot highs, or the highest quick high between two pivot lows)."),
     ("avgSwing", "Avg swing %", "Statistics: average swing of the recent ones (without the smallest and the largest)."),
     ("swingDev", "Swing deviation %", "Statistics: how much their swings usually differ from that average."),
     ("avgSpan", "Avg span", "Statistics: average span of the recent ones."),
     ("giantLimit", "Giant limit %", "Statistics: avg swing + 2 x deviation; a bigger swing is giant."),
-    ("reference", "Reference for the next one", "Price the next one has to reach (within the band) to count."),
+    ("reference", "Reference for the next one", "Base of the tolerance band of its kind (the last clean one), "
+                                                 "or the adjusted reference while one is active."),
     ("adjActive", "Adjusted reference active (1/0)", "1 while the reference for the next one is an adjusted one "
                                                      "(after a giant move the other way)."),
-    ("bandB", "Band b %", "Tolerance used with the reference: half the average candle amplitude. Same for lows and highs."),
+    ("bandB", "Band b %", "Band b now: half the trimmed average candle amplitude. A new tolerance band gets this width. "
+                          "Same for lows and highs."),
+    ("bandLow", "Band low", "Lower edge of the tolerance band of its kind now: base / (1 + b)."),
+    ("bandHigh", "Band high", "Upper edge of the tolerance band of its kind now: base x (1 + b)."),
+    ("bandCount", "Pivots in band", "Valid pivots in the tolerance band of its kind now: the clean one that made it "
+                                    "plus the ones that landed inside."),
 ]
 
 # what, property, stored key (old keys kept, so saved conditions still work), index kind
@@ -86,7 +93,9 @@ for _o, _x, _d in (("pl", "lowPivot", "Down"), ("ph", "highPivot", "Up")):
                (_o, "intermediate", _o + "Inter", PIVOT),
                (_o, "avgSwing", "muS" + _d, STAT), (_o, "swingDev", "sdS" + _d, STAT), (_o, "avgSpan", "muT" + _d, STAT),
                (_o, "giantLimit", "u" + _d, STAT), (_o, "reference", "ref" + _o.upper(), STAT),
-               (_o, "adjActive", _o + "AdjActive", STAT), (_o, "bandB", _o + "BandB", STAT)]
+               (_o, "adjActive", _o + "AdjActive", STAT), (_o, "bandB", _o + "BandB", STAT),
+               (_o, "bandLow", _o + "BandLow", STAT), (_o, "bandHigh", _o + "BandHigh", STAT),
+               (_o, "bandCount", _o + "BandCount", STAT)]
 
 VAR = dict((key, {"key": key, "obj": obj, "prop": prop, "index": index}) for obj, prop, key, index in _TABLE)
 VARIABLES = [VAR[row[2]] for row in _TABLE]
@@ -278,6 +287,57 @@ def condition_steps(conditions):
 
 
 # --------------------------------------------------------------------------
+# Transactions (client's note of 02.12.2026): a LONG or a SHORT, closed only at TP or SL
+#   leg = {"mode": "pct", "pct": 0.3}            a fixed percent
+#       | {"mode": "value", "value": operand}    a percent value of the library x multiplier,
+#                                                read at the entry (e.g. Avg Amplitude % (20) x 0.5)
+# Both forms are kept in the leg so the page does not lose the other one; "mode" picks the one in use.
+# --------------------------------------------------------------------------
+SIDES = ("long", "short")
+PCT_PROPS = ("amplitude", "variation", "swing", "avgSwing", "swingDev", "giantLimit", "bandB")
+DEFAULT_TRADE = {"side": "long", "tp": {"mode": "pct", "pct": 0.3}, "sl": {"mode": "pct", "pct": 0.2}}
+OPERAND_KEYS = ("type", "n", "mult", "tf", "avgType", "period")
+
+
+def pct_operand(o):
+    """A value usable as TP / SL: one of the percent values (or an Avg of one)."""
+    if not valid_operand(o, False):
+        return False
+    key = o.get("avgType") if o.get("type") == "avg" else o.get("type")
+    return key in VAR and VAR[key]["prop"] in PCT_PROPS
+
+
+def clean_leg(x, default):
+    x = x if isinstance(x, dict) else {}
+    pct = x.get("pct")
+    pct = float(pct) if _is_num(pct) and 0 < pct < 100 else default["pct"]
+    v = x.get("value")
+    v = dict((k, v[k]) for k in OPERAND_KEYS if k in v) if pct_operand(v) else None
+    out = {"mode": "value" if x.get("mode") == "value" and v is not None else "pct", "pct": pct}
+    if v is not None:
+        out["value"] = v
+    return out
+
+
+def clean_trade(t):
+    t = t if isinstance(t, dict) else {}
+    return {"side": "short" if t.get("side") == "short" else "long",
+            "tp": clean_leg(t.get("tp"), DEFAULT_TRADE["tp"]),
+            "sl": clean_leg(t.get("sl"), DEFAULT_TRADE["sl"])}
+
+
+def trade_steps(trade):
+    """Candle sizes (in seconds) named in the TP / SL values in use."""
+    steps = set()
+    for leg in (trade["tp"], trade["sl"]):
+        if leg["mode"] == "value":
+            s = tf_seconds(leg["value"].get("tf") or "")
+            if s:
+                steps.add(s)
+    return steps
+
+
+# --------------------------------------------------------------------------
 # One candle size
 # --------------------------------------------------------------------------
 class TFSeries(object):
@@ -352,9 +412,9 @@ class StrategyRun(object):
     """One symbol, several charts. `charts` is a list of (candle size in seconds, [conditions]),
     from the left chart (biggest candles) to the right chart (smallest candles).
 
-    A buy needs every chart to agree, checked from left to right: first all the conditions ticked
+    An entry needs every chart to agree, checked from left to right: first all the conditions ticked
     on the left chart, then the next chart's, and so on. The check happens each time a candle of
-    the right-most chart closes, and the buy is made there. A value without its own candle size
+    the right-most chart closes, and the trade is made there. A value without its own candle size
     is read from the chart the condition is ticked on.
 
     Every candle size is built from the biggest stored size that fits (daily charts from daily
@@ -362,7 +422,7 @@ class StrategyRun(object):
     it would be alone. Stored candles of all sizes are fed in the order in which they close."""
 
     def __init__(self, charts, is_stock, settings, invest=100.0,
-                 trade_from=0, simulate=True, log_events=False, starts=None):
+                 trade_from=0, simulate=True, log_events=False, starts=None, trade=None):
         # starts: candle size -> first moment that size reads (its own warm-up), so a chart is the
         # same whether it is alone or next to others
         self.starts = dict(starts or {})
@@ -379,8 +439,12 @@ class StrategyRun(object):
         self.simulate = simulate and bool(self.conds)
         self.invest = float(invest)
         self.trade_from = trade_from
+        self.trade = clean_trade(trade)
         steps = set(sizes) | condition_steps(self.conds)
-        engine_kw = dict(W=int(settings.get("W", 200)), M=int(settings.get("M", 10)), K=float(settings.get("K", 2)))
+        if self.simulate:
+            steps |= trade_steps(self.trade)
+        engine_kw = dict(W=int(settings.get("W", 200)), M=int(settings.get("M", 10)), K=float(settings.get("K", 2)),
+                         band_rule=settings.get("band_rule", "clean"))
         reset = settings.get("gap_policy", "reset") == "reset"
         regular = bool(settings.get("stock_regular_hours", True))
         self.base_of = dict((s, base_for(s, is_stock)) for s in steps)
@@ -427,13 +491,18 @@ class StrategyRun(object):
         self.trades = []
         self.last_ts = {}                         # stored size -> time of its last candle fed
         self._groups = {}                         # id(condition) -> (condition, its AND-groups)
-        self.checks = 0                           # closes of the deciding chart where a buy was possible
+        self.checks = 0                           # closes of the deciding chart where an entry was possible
         self.passed = [0] * len(self.stages)      # how often each chart agreed (left to right)
+        self.skipped = 0                          # entries not made because the TP or SL value did not exist
 
     def feed(self, base, row):
         ns = self.feeders[base].check(row)
         if ns is None:
             return
+        if self.pos is not None and base == self.dec_base:
+            # TP / SL are checked on every stored candle the deciding chart is built from (1-minute candles
+            # for minute charts), before that candle can close a chart candle and open a new position
+            self._exit_check(row)
         ts, o, h, l, c, v = row[0], row[1], row[2], row[3], row[4], row[5]
         for s in self.order[base]:
             if s.started:
@@ -528,7 +597,7 @@ class StrategyRun(object):
         if k == "Giant":
             return 1 if p.giant else 0
         if k == "Band":
-            return 1 if p.relation == "band" else 0
+            return 1 if p.in_band else 0
         if k == "Adj":
             return 1 if p.adjusted else 0
         if k == "Inter":
@@ -542,13 +611,18 @@ class StrategyRun(object):
             return band[0] * 100.0 if band[1] else None
         if key in ("plAdjActive", "phAdjActive"):
             return 1 if (PL if key == "plAdjActive" else PH) in e.ctx else 0
+        if key[2:] in ("BandLow", "BandHigh", "BandCount"):
+            bd = e.band_of(PL if key.startswith("pl") else PH)
+            if bd is None:
+                return None
+            return bd.low if key.endswith("Low") else (bd.high if key.endswith("High") else bd.count())
         if key in ("refPH", "refPL"):
             kind = PH if key == "refPH" else PL
             c = e.ctx.get(kind)
             if c is not None:
                 return c.value
-            last = e.pivot_list(kind, 1)
-            return last[0].price if last else None
+            bd = e.band_of(kind)
+            return bd.base if bd is not None else None
         d = st["up"] if key.endswith("Up") else st["down"]
         if d is None:
             return None
@@ -660,50 +734,66 @@ class StrategyRun(object):
                 self.passed[k] += 1
         return True
 
-    # ---- the simulator: long only, same rules as before -----------------
+    # ---- the simulator: LONG or SHORT, closed only at TP or SL ----------
+    def _leg_pct(self, leg):
+        """The TP or SL distance in percent for an entry now, or None when it cannot be known."""
+        if leg["mode"] == "pct":
+            return leg["pct"]
+        v = self.value(leg["value"])
+        if v is None or v != v:
+            return None
+        v = abs(v)
+        if v <= 0 or v >= 100:
+            return None
+        return v
+
     def _decide(self, idx, late):
-        if not self.simulate:
+        if not self.simulate or self.pos is not None:
             return
         e = self.dec.eng
-        ts, hi, lo, cl = e.ts[idx], e.h[idx], e.l[idx], e.c[idx]
-        pos = self.pos
-        if pos is not None:
-            sell, reason = 0.0, ""
-            if lo <= pos["sl"]:
-                sell, reason = pos["sl"], "SL"
-            elif hi >= pos["tp"]:
-                sell, reason = pos["tp"], "TP"
-            elif e.step_qh is not None:
-                sell, reason = cl, "Struct"
-            if sell > 0:
-                pos.update(exit_ts=ts, exit=sell, reason=reason, pnl=pos["units"] * sell - self.invest)
-                self.trades.append(pos)
-                self.pos = None
-            return
+        ts, cl = e.ts[idx], e.c[idx]
         if late or ts < self.trade_from or idx - e.sess_start < 3:
             return
         if not self.signal(True):
             return
-        entry = cl
-        latest_low = e.pivot_price(True, 0)
-        if e.step_ql is not None:
-            structural = e.step_ql.price
-        elif latest_low is not None and latest_low < entry:
-            structural = latest_low
+        tp_pct = self._leg_pct(self.trade["tp"])
+        sl_pct = self._leg_pct(self.trade["sl"])
+        if tp_pct is None or sl_pct is None:
+            self.skipped += 1
+            return
+        side = self.trade["side"]
+        if side == "long":
+            tp, sl = cl * (1 + tp_pct / 100.0), cl * (1 - sl_pct / 100.0)
         else:
-            structural = lo
-        risk = entry - structural
-        if risk <= 0:
-            risk = entry * 0.005
-        self.pos = {"entry_ts": ts, "entry": entry, "units": self.invest / entry,
-                    "sl": structural * 0.998, "tp": entry + risk * 2.0}
+            tp, sl = cl * (1 - tp_pct / 100.0), cl * (1 + sl_pct / 100.0)
+        self.pos = {"side": side, "entry_ts": ts, "entry": cl, "units": self.invest / cl,
+                    "tp": tp, "sl": sl, "tp_pct": tp_pct, "sl_pct": sl_pct}
+
+    def _exit_check(self, row):
+        pos = self.pos
+        h, l = row[2], row[3]
+        if pos["side"] == "long":
+            hit_sl, hit_tp = l <= pos["sl"], h >= pos["tp"]
+        else:
+            hit_sl, hit_tp = h >= pos["sl"], l <= pos["tp"]
+        if not (hit_sl or hit_tp):
+            return
+        # both inside one candle: which came first cannot be known, so it counts as SL
+        price, reason = (pos["sl"], "SL") if hit_sl else (pos["tp"], "TP")
+        move = price - pos["entry"] if pos["side"] == "long" else pos["entry"] - price
+        pos.update(exit_ts=row[0], exit=price, reason=reason, pnl=pos["units"] * move, both=hit_sl and hit_tp)
+        self.trades.append(pos)
+        self.pos = None
 
 
 def trade_stats(trades):
     n = len(trades)
-    wins = sum(1 for t in trades if t["pnl"] > 0)
-    return {"n": n, "wins": wins, "win_rate": round(100.0 * wins / n, 1) if n else 0.0,
-            "pnl": round(sum(t["pnl"] for t in trades), 2)}
+    wins = sum(1 for t in trades if t["reason"] == "TP")
+    return {"n": n, "wins": wins, "losses": n - wins,
+            "win_rate": round(100.0 * wins / n, 1) if n else 0.0,
+            "loss_rate": round(100.0 * (n - wins) / n, 1) if n else 0.0,
+            "pnl": round(sum(t["pnl"] for t in trades), 2),
+            "both": sum(1 for t in trades if t.get("both"))}
 
 
 def conditions_hash(conditions):

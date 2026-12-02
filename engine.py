@@ -17,6 +17,14 @@ Rules follow "NOVA PLANN V8 - Algoritm integrat" (22.11.2026):
   section 13 giant swing and adjusted reference
   section 15 start-up: adaptive parts switch on as soon as their statistics exist
 
+Tolerance bands (client's note of 02.12.2026), band_rule="clean" (the default):
+  a pivot that lands outside the band of its kind (or the first one) is "clean" and makes a new
+  band around itself: base / (1 + b) .. base * (1 + b), with b fixed when the band is made. A pivot
+  that lands inside the band is "in band" (letter b): the band stays where it is and counts it.
+  The next pivot of that kind is tested against the band edge, not against the latest pivot, so
+  pivots in band can no longer lower the reference step by step (band under band under band).
+  band_rule="v8" keeps the original rule: every pivot is the reference for the next one.
+
 Nothing is ever deleted: false extremes and false pivots stay in the registries
 together with the candle at which each change became known.
 """
@@ -101,7 +109,8 @@ class Pivot(object):
     __slots__ = ("id", "kind", "src", "idx", "price", "origin", "acc_idx", "valid", "inv_idx",
                  "pred", "swing", "span", "relation", "ref_real", "ref_eff", "b", "b_avail",
                  "threshold", "adjusted", "ctx_used", "ctx_consumed", "ctx_created",
-                 "adj_unavailable", "giant", "U", "equal_false", "session", "tx")
+                 "adj_unavailable", "giant", "U", "equal_false", "session", "tx",
+                 "in_band", "band_prev", "band_made", "band_in")
 
     def __init__(self):
         self.valid = True
@@ -124,6 +133,10 @@ class Pivot(object):
         self.U = None
         self.equal_false = False
         self.tx = 0
+        self.in_band = False      # landed inside the band of its kind (it did not make a new band)
+        self.band_prev = None     # the band of its kind just before it was accepted
+        self.band_made = None     # the band it made (it was clean)
+        self.band_in = None       # the band it landed in
 
     @property
     def label(self):
@@ -132,7 +145,7 @@ class Pivot(object):
         s = self.kind
         if self.origin == "intermediate":
             s += "i"
-        if self.relation == "band":
+        if self.in_band:
             s += "b"
         if self.adjusted:
             s += "a"
@@ -147,6 +160,25 @@ class Context(object):
     """Adjusted reference created by a giant pivot, for the next opposite pivot."""
     __slots__ = ("id", "source", "target", "value", "calc", "base", "s_adj", "mu", "sd",
                  "act_idx", "state", "consumed_by", "end_idx")
+
+
+class Band(object):
+    """Tolerance band of one kind (PH or PL), made by a clean pivot. spans = [[from, to], ...] candle
+    indexes during which it was the band in use: in use at the close of candle h when from <= h < to
+    (to None = still in use). It has more than one span only if it was put back after a cancel."""
+    __slots__ = ("id", "kind", "src", "base", "b", "b_avail", "low", "high", "width_idx", "made_idx",
+                 "spans", "members", "members_all", "state", "session")
+
+    def set_width(self, b, available, t):
+        self.b = b if available else 0.0
+        self.b_avail = bool(available)
+        self.low = self.base / (1.0 + self.b)
+        self.high = self.base * (1.0 + self.b)
+        self.width_idx = t if available else None
+
+    def count(self):
+        """Pivots in the band now: the one that made it plus the valid ones that landed inside."""
+        return 1 + len(self.members)
 
 
 class DirStats(object):
@@ -164,8 +196,9 @@ class EngineError(Exception):
 # Engine
 # --------------------------------------------------------------------------
 class Engine(object):
-    def __init__(self, W=200, M=10, K=2.0, log_events=False, check=False):
+    def __init__(self, W=200, M=10, K=2.0, log_events=False, check=False, band_rule="clean"):
         self.W, self.M, self.K = int(W), int(M), float(K)
+        self.band_rule = "v8" if band_rule == "v8" else "clean"
         self.log_events = log_events
         self.check = check
 
@@ -180,6 +213,7 @@ class Engine(object):
         self.processed = []      # extremes in processing order; processed[e.order - 1] is e
         self.pivots = []         # every pivot record: valid, false, equal-and-false
         self.contexts = []
+        self.bands = []          # every tolerance band ever made
         self.events = []         # (seq, candle index when known, type, record id, text)
         self.inconsistencies = []
 
@@ -189,6 +223,7 @@ class Engine(object):
         self.Q = None            # the one extreme in waiting
         self.P = []              # active succession of valid pivots
         self.ctx = {}            # target kind -> active Context
+        self.band_now = {}       # kind -> the Band in use
         self.init_queue = []     # doubles waiting for the first simple identification
         self._tx = 0
         self._stats_key = None
@@ -214,6 +249,10 @@ class Engine(object):
         self.Q = None
         self.P = []
         self.ctx = {}
+        for bd in self.band_now.values():
+            bd.state = "ended"
+            bd.spans[-1][1] = len(self.ts)
+        self.band_now = {}
         self.init_queue = []
         self._log(len(self.ts) - 1, "session_reset", self.session)
 
@@ -426,28 +465,35 @@ class Engine(object):
                 return P[k]
         return None
 
-    def _test(self, E, stat, b):
+    def _test(self, E, stat, b, b_avail=False, t=None):
         """Threshold test. Returns None when there is no reference of that type yet,
         otherwise (ok, ref_real, ref_eff, threshold, ctx)."""
         target = PH if E.kind == QH else PL
         last = self._last_pivot(target)
         if last is None:
             return None
-        ref_real = last.price
         ctx = self.ctx.get(target)
-        ref_eff = ctx.value if ctx is not None else ref_real
-        if target == PH:
-            thr = ph_threshold(ref_eff, b)
-            ok = E.price >= thr
+        if self.band_rule == "v8":
+            ref_real = last.price
         else:
-            thr = pl_threshold(ref_eff, b)
-            ok = E.price <= thr
+            band = self.band_now[target]
+            if not band.b_avail and b_avail:
+                # made before band b existed: it gets its width now
+                band.set_width(b, True, t)
+                self._log(t, "band_width", band.id, "b %r" % b)
+            ref_real = band.base
+        ref_eff = ctx.value if ctx is not None else ref_real
+        if ctx is not None or self.band_rule == "v8":
+            thr = ph_threshold(ref_eff, b) if target == PH else pl_threshold(ref_eff, b)
+        else:
+            thr = band.low if target == PH else band.high
+        ok = E.price >= thr if target == PH else E.price <= thr
         return ok, ref_real, ref_eff, thr, ctx
 
     def _evaluate(self, E, t):
         stat = self.stats(t)
         b, b_avail, _n = self.band(stat, t)
-        res = self._test(E, stat, b)
+        res = self._test(E, stat, b, b_avail, t)
         info = {"relation": None, "ref_real": None, "ref_eff": None, "thr": None,
                 "ctx": None, "b": b, "b_avail": b_avail}
         if res is None:
@@ -529,6 +575,8 @@ class Engine(object):
             p.ctx_consumed = c
             self._log(t, "ctx_consumed", c.id, "by pivot %d" % p.id)
 
+        self._band_update(p, t, info["b"], info["b_avail"])
+
         # giant swing?
         d = UP if p.kind == PH else DOWN
         st = stat[d]
@@ -561,6 +609,58 @@ class Engine(object):
         return p
 
     # ------------------------------------------------------------------
+    # Tolerance bands
+    # ------------------------------------------------------------------
+    def _band_update(self, p, t, b, b_avail):
+        """A pivot that lands outside the band of its kind (or the first one) makes a new band around
+        itself; one that lands inside joins the band, which stays where it is. With band_rule "v8"
+        every pivot makes a new band (only drawn; its test uses the latest pivot as before)."""
+        cur = self.band_now.get(p.kind)
+        p.band_prev = cur
+        if self.band_rule == "v8":
+            p.in_band = p.relation == "band"
+            inside = False
+        else:
+            inside = cur is not None and cur.low <= p.price <= cur.high
+            p.in_band = inside
+            if p.origin == "direct" and p.ctx_used is None:
+                p.relation = "band" if inside else "break"
+        if inside:
+            cur.members.append(p)
+            cur.members_all.append(p)
+            p.band_in = cur
+            self._log(t, "band_member", cur.id, "pivot %d" % p.id)
+            return
+        nb = Band()
+        nb.id = len(self.bands) + 1
+        nb.kind = p.kind
+        nb.src = p
+        nb.base = p.price
+        nb.session = self.session
+        nb.made_idx = t
+        nb.spans = [[t, None]]
+        nb.members = []
+        nb.members_all = []
+        nb.state = "active"
+        nb.set_width(b, b_avail, t)
+        self.bands.append(nb)
+        if cur is not None:
+            cur.state = "replaced"
+            self._close_span(cur, t)
+        self.band_now[p.kind] = nb
+        p.band_made = nb
+        self._log(t, "band_made", nb.id, "%s base %r b %r" % (nb.kind, nb.base, nb.b))
+
+    @staticmethod
+    def _close_span(bd, t):
+        """End the band's current span at candle t. A span that would be empty (the band was put back
+        and replaced again at the same close) is dropped."""
+        if bd.spans[-1][0] == t and len(bd.spans) > 1:
+            bd.spans.pop()
+        else:
+            bd.spans[-1][1] = t
+
+    # ------------------------------------------------------------------
     # Invalidation and restore (section 12), equal-and-false (section 10.3)
     # ------------------------------------------------------------------
     def _invalidate_pivot_of(self, ext, t):
@@ -589,11 +689,28 @@ class Engine(object):
             c.end_idx = None
             self.ctx[c.target] = c
             self._log(t, "ctx_restored", c.id)
+        nb = p.band_made
+        if nb is not None and nb.state == "active":
+            # the band it made is cancelled and the band before it is in use again
+            nb.state = "cancelled"
+            self._close_span(nb, t)
+            if self.band_now.get(p.kind) is nb:
+                prev = p.band_prev
+                if prev is not None and prev.session == self.session and prev.src.valid:
+                    prev.state = "active"
+                    prev.spans.append([t, None])
+                    self.band_now[p.kind] = prev
+                    self._log(t, "band_restored", prev.id)
+                else:
+                    self.band_now.pop(p.kind, None)
+            self._log(t, "band_cancelled", nb.id)
+        if p.band_in is not None and p in p.band_in.members:
+            p.band_in.members.remove(p)
 
     def _equal_false(self, E, Q, t):
         stat = self.stats(t)
         b, b_avail, _n = self.band(stat, t)
-        res = self._test(E, stat, b)
+        res = self._test(E, stat, b, b_avail, t)
         make = False
         if Q.pivot is not None and Q.pivot.valid:
             make = True
@@ -645,6 +762,10 @@ class Engine(object):
                 if len(out) >= count:
                     break
         return out
+
+    def band_of(self, kind):
+        """The tolerance band of that kind in use now (or None)."""
+        return self.band_now.get(kind)
 
     def stats_now(self):
         """(stats, band) for the current state; computed once per state change."""
@@ -725,6 +846,21 @@ class Engine(object):
                 fail("valid pivot on a false extreme")
             if k < len(P) - 1 and p.src.status != CONFIRMED:
                 fail("only the last pivot may sit on the extreme in waiting")
+        for kind in (PL, PH):
+            bd = self.band_now.get(kind)
+            last = self._last_pivot(kind)
+            if (bd is None) != (last is None):
+                fail("band and pivots of %s disagree" % kind)
+            if bd is None:
+                continue
+            if bd.state != "active" or not bd.src.valid or bd.kind != kind or bd.session != self.session:
+                fail("band in use without a valid source")
+            if any(not m.valid for m in bd.members):
+                fail("a false pivot is counted in a band")
+            if last is not bd.src and last not in bd.members:
+                fail("the latest %s is neither the base nor a member of the band in use" % kind)
+            if not bd.low <= bd.base <= bd.high:
+                fail("band edges around the wrong base")
         if len(self.ctx) > 1:
             fail("two adjusted references active")
         for c in self.ctx.values():
