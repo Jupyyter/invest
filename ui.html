@@ -122,6 +122,8 @@
         .seg button + button { border-left: 1px solid #434651; }
         .seg button.on[data-side=long] { background: #26a69a; color: white; }
         .seg button.on[data-side=short] { background: #8E24AA; color: white; }
+        #band-rule-seg button { padding: 4px 12px; font-size: 13px; }
+        .seg button.on[data-rule] { background: #2962FF; color: white; }
         .leg-mode { min-width: 150px; }
         .leg-pct { width: 80px; text-align: center; }
         .leg-body { display: inline-flex; align-items: center; gap: 6px; flex-wrap: wrap; }
@@ -342,6 +344,14 @@
                 <input type="text" id="period-val-week" placeholder="DD/MM/YY" title="Pick any day in the week" style="display:none; width: 85px;">
                 <input type="text" id="period-val-month" placeholder="MM/YY" style="display:none; width: 75px;">
                 <input type="number" id="period-val-year" placeholder="YYYY" min="1900" max="2100" style="display:none; width: 65px;">
+            </div>
+
+            <div class="tf-group" title="Which rule makes the tolerance bands of the pivots. New: a band moves only when a pivot lands outside it, so pivots in band never lower the reference. Old (V8): every pivot is the reference for the next one. Saved with the project.">
+                <span class="tf-label">TOLERANCE BAND:</span>
+                <div class="seg" id="band-rule-seg">
+                    <button data-rule="clean">New</button>
+                    <button data-rule="v8">Old (V8)</button>
+                </div>
             </div>
 
             <div class="price-container">
@@ -613,7 +623,8 @@
                     The band stays where it is: a pivot in band never makes a new band, so the reference cannot slide down band under band.</span></div>
                 <div class="def-row"><span class="def-name">Pivots in band</span><span class="def-text">The clean pivot plus the valid pivots that landed inside. 2 or more mark a level where the price turned several times.</span></div>
                 <div class="def-row"><span class="def-name">Its pivot turns false</span><span class="def-text">The band is cancelled and the band before it is in use again. A pivot in band that turns false is no longer counted.</span></div>
-                <div class="def-row"><span class="def-name">Old rule</span><span class="def-text"><code>"band_rule": "v8"</code> in settings.json brings back the first rule, where every pivot is the reference for the next one.</span></div>
+                <div class="def-row"><span class="def-name">Old rule</span><span class="def-text">The TOLERANCE BAND switch (in ALL CHARTS) chooses <b>New</b> (this section) or <b>Old (V8)</b>, the first rule,
+                    where every pivot is the reference for the next one and makes its own band. It is saved with the project.</span></div>
             </section>
 
             <section class="def-group">
@@ -769,6 +780,21 @@
         let selected = null;
         // SHOW (in ALL CHARTS): what is drawn, the same for every chart
         const showLayers = Object.assign({}, DEFAULT_LAYERS);
+
+        // TOLERANCE BAND (in ALL CHARTS): "clean" = the new rule, "v8" = the old one. Saved with the project;
+        // a new project starts with the one in settings.json.
+        let bandRule = 'clean', defaultBandRule = 'clean';
+        function setBandRule(r) {
+            bandRule = r === 'v8' ? 'v8' : 'clean';
+            document.querySelectorAll('#band-rule-seg button').forEach(b => b.classList.toggle('on', b.dataset.rule === bandRule));
+        }
+        document.querySelectorAll('#band-rule-seg button').forEach(b => b.addEventListener('click', () => {
+            if (b.dataset.rule === bandRule) return;
+            setBandRule(b.dataset.rule);
+            renderProjectBar();
+            refreshNow();                // pivots, bands, statistics and trades are all computed again
+        }));
+        setBandRule(bandRule);
 
         tickerInput.value = currentLabel;
 
@@ -1866,6 +1892,7 @@
             stockDelayMin = s.stock_delay_min || 0;
             document.getElementById('src-summary').innerText = 'Now in use: crypto from Binance, stocks from Alpaca' +
                 (s.has_alpaca_keys ? '.' : ' (paste the keys above first).');
+            if (s.band_rule === 'clean' || s.band_rule === 'v8') defaultBandRule = s.band_rule;
             // the statistics settings shown in Definitions
             ['W', 'M', 'K'].forEach(k => {
                 if (s[k] !== undefined) document.querySelectorAll('.set-' + k).forEach(el => { el.textContent = s[k]; });
@@ -2561,6 +2588,7 @@
                 period_type: periodType.value, period_val: getActivePeriodVal(),
                 invest: parseFloat(investInput.value) > 0 ? parseFloat(investInput.value) : 100,
                 trade: copy(tradeGood),
+                band_rule: bandRule,
                 charts: views.map(v => ({ num: v.num, unit: v.unit, conds: [...v.conds].sort() })),
                 show: Object.assign({}, showLayers),
                 selected: Math.max(0, views.indexOf(selected))
@@ -2649,6 +2677,7 @@
             updatePeriodInputs();
             investInput.value = p.invest;
             setTrade(p.trade);
+            setBandRule(p.band_rule || defaultBandRule);
 
             Object.assign(showLayers, DEFAULT_LAYERS, p.show || {});
             syncShowBoxes();
@@ -2672,7 +2701,7 @@
 
         function blankProject() {
             return {
-                name: '', symbol: 'BINANCE:BTCUSDC', label: 'BTCUSDC', period_type: 'all', period_val: '', invest: 100, trade: copy(DEFAULT_TRADE),
+                name: '', symbol: 'BINANCE:BTCUSDC', label: 'BTCUSDC', period_type: 'all', period_val: '', invest: 100, trade: copy(DEFAULT_TRADE), band_rule: defaultBandRule,
                 charts: [{ num: DEFAULT_CHART.num, unit: DEFAULT_CHART.unit, conds: [] }], show: {}, selected: 0
             };
         }
@@ -2778,7 +2807,8 @@
             return {
                 symbol: currentSymbol, period_type: periodType.value, period_val: getActivePeriodVal(),
                 charts: views.map(v => ({ num: v.num, unit: v.unit, conds: isSimulating ? [...v.conds].sort() : [] })),
-                sim: isSimulating, invest: isSimulating ? investInput.value : '', trade: isSimulating ? tradeGood : null
+                sim: isSimulating, invest: isSimulating ? investInput.value : '', trade: isSimulating ? tradeGood : null,
+                band_rule: bandRule
             };
         }
         function downloadKey() { return JSON.stringify([currentSymbol, periodType.value, getActivePeriodVal(), views.map(v => v.tf)]); }

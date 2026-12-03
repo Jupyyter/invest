@@ -46,6 +46,9 @@ THE PAGE
                                 library times a multiplier (Avg Amplitude % (20) x 0.5). A trade closes
                                 only at TP (a win) or SL (a loss); the results show wins, losses and
                                 their percentages. Saved with the project.
+  TOLERANCE BAND: New / Old     which rule makes the tolerance bands (in ALL CHARTS): New = a band moves
+                                only when a pivot lands outside it; Old (V8) = every pivot is the reference
+                                for the next one. Everything is computed again at once. Saved with the project.
   SHOW > Bands                  the tolerance bands (PH band orange, PL band blue) in use at the candle
                                 under the mouse, with the number of pivots in each in the candle box
   Yes / No under the chart      the program asks before it downloads candles
@@ -70,8 +73,8 @@ SETTINGS (settings.json, created on first run; restart after editing)
   warmup_candles       candles processed before the visible period so statistics already exist
   W, M, K              statistics window (200), minimum segments per direction (10),
                        giant multiplier (2)
-  band_rule            "clean" = a tolerance band moves only when a pivot lands outside it (default)
-                       "v8" = the first rule: every pivot is the reference for the next one
+  band_rule            the TOLERANCE BAND rule a new project starts with (the switch on the page
+                       changes it per project): "clean" = New (default), "v8" = Old
   alpaca_key_id, alpaca_secret   the Alpaca keys typed on the page are stored here
 
 DEFINITIONS

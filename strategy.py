@@ -422,7 +422,7 @@ class StrategyRun(object):
     it would be alone. Stored candles of all sizes are fed in the order in which they close."""
 
     def __init__(self, charts, is_stock, settings, invest=100.0,
-                 trade_from=0, simulate=True, log_events=False, starts=None, trade=None):
+                 trade_from=0, simulate=True, log_events=False, starts=None, trade=None, band_rule=None):
         # starts: candle size -> first moment that size reads (its own warm-up), so a chart is the
         # same whether it is alone or next to others
         self.starts = dict(starts or {})
@@ -444,7 +444,7 @@ class StrategyRun(object):
         if self.simulate:
             steps |= trade_steps(self.trade)
         engine_kw = dict(W=int(settings.get("W", 200)), M=int(settings.get("M", 10)), K=float(settings.get("K", 2)),
-                         band_rule=settings.get("band_rule", "clean"))
+                         band_rule=band_rule or settings.get("band_rule", "clean"))
         reset = settings.get("gap_policy", "reset") == "reset"
         regular = bool(settings.get("stock_regular_hours", True))
         self.base_of = dict((s, base_for(s, is_stock)) for s in steps)

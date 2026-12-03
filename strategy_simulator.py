@@ -255,6 +255,8 @@ def view_request(body):
     download = body.get("download") if body.get("download") in ("ask", "yes", "no") else "ask"
 
     trade = clean_trade(body.get("trade"))
+    # the tolerance band rule chosen on the page (TOLERANCE BAND: New / Old); settings.json gives the default
+    band_rule = body.get("band_rule") if body.get("band_rule") in ("clean", "v8") else settings["band_rule"]
     is_stock = md.is_stock(symbol)
     all_conds = [c for ch in charts for c in ch["conds"]]
     steps = set(ch["step"] for ch in charts) | condition_steps(all_conds)
@@ -320,10 +322,10 @@ def view_request(body):
     # the version changes only when the request or the stored candles change (not with the clock)
     key = json.dumps([symbol, period_type, period_val, [c["step"] for c in charts], sim,
                       [conditions_hash(c["conds"]) for c in charts] if sim else "", invest if sim else 0,
-                      trade if sim else "", settings.engine_signature(), sigs])
+                      trade if sim else "", band_rule, settings.engine_signature(), sigs])
     version = hashlib.md5(key.encode("utf-8")).hexdigest()[:16]
     return {"symbol": symbol, "label": label, "charts": charts, "sim": sim, "invest": invest, "trade": trade,
-            "is_stock": is_stock, "bases": bases, "start": start, "end": end_eff,
+            "band_rule": band_rule, "is_stock": is_stock, "bases": bases, "start": start, "end": end_eff,
             "live": live, "version": version, "asked": asked, "download": download, "missing": missing,
             "starts": starts}
 
@@ -356,7 +358,7 @@ def compute_view(rq):
         rows[base] = md.store.load(rq["symbol"], base, b["load_from"], rq["end"])
     run = StrategyRun([(c["step"], c["conds"]) for c in rq["charts"]], rq["is_stock"], settings,
                       invest=rq["invest"], trade_from=rq["bases"][base_for(rq["charts"][-1]["step"], rq["is_stock"])]["start"],
-                      simulate=rq["sim"], starts=rq["starts"], trade=rq["trade"])
+                      simulate=rq["sim"], starts=rq["starts"], trade=rq["trade"], band_rule=rq["band_rule"])
     for c in rq["charts"]:
         base = run.base_of[c["step"]]
         r = rows[base]
@@ -498,6 +500,7 @@ def clean_project(data):
             "label": str(data.get("label") or "")[:60],
             "period_type": ptype, "period_val": str(data.get("period_val") or "")[:20],
             "invest": _num(data.get("invest"), 100.0, 0.01), "trade": clean_trade(data.get("trade")),
+            "band_rule": data.get("band_rule") if data.get("band_rule") in ("clean", "v8") else settings["band_rule"],
             "charts": charts, "show": show, "selected": int(_num(data.get("selected"), 0, 0, len(charts) - 1))}
 
 
